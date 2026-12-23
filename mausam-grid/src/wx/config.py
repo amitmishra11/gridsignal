@@ -19,6 +19,8 @@ VARIABLES = {
     "precipitation": ("mm", 0.0, 150.0),
     "shortwave_radiation": ("W/m²", 0.0, 1400.0),
     "cloud_cover": ("%", 0.0, 100.0),
+    "dew_point_2m": ("°C", -30.0, 40.0),
+    "wind_speed_100m": ("km/h", 0.0, 250.0),
 }
 # daily aggregation of the (areal-mean) hourly series -> list of (suffix, func)
 DAILY_AGG = {
@@ -27,6 +29,8 @@ DAILY_AGG = {
     "precipitation": ["sum"],
     "shortwave_radiation": ["mean"],
     "cloud_cover": ["mean"],
+    "dew_point_2m": ["mean"],
+    "wind_speed_100m": ["mean", "max"],
 }
 # Products. tier decides which version wins; later fetch time breaks ties within a tier.
 PRODUCTS = {

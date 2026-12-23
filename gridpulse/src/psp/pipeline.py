@@ -41,6 +41,11 @@ CREATE TABLE IF NOT EXISTS gold_state_daily(state_code TEXT, state_name TEXT, da
 CREATE TABLE IF NOT EXISTS gold_change_log(change_id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT, state_code TEXT,
   data_date TEXT, change_type TEXT, old_value TEXT, new_value TEXT, reason TEXT, changed_at TEXT);
 CREATE TABLE IF NOT EXISTS dq_result(run_id TEXT, check_name TEXT, severity TEXT, state_code TEXT, data_date TEXT, detail TEXT);
+CREATE VIEW IF NOT EXISTS daily_state_power AS
+  SELECT state_code AS state, data_date AS date, energy_required_mu, energy_met_mu AS energy_supplied_mu,
+         energy_shortage_mu AS shortfall_mu, shortfall_pct, source_type AS source_id, source_file_id,
+         version_no AS source_version, quality_flag AS quality_status, source_published_at, updated_run_id
+  FROM gold_state_daily;
 """
 
 

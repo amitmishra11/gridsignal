@@ -19,3 +19,8 @@ Deliberate deviations from `detailed_plan_both_assignments.md`:
 - **Storage:** SQLite is used instead of Parquet and DuckDB, to keep the dependencies small.
 - **A2 variables:** dewpoint and 100 m wind are not ingested. Adding them touches `config.py` only.
 - **Reliability demos:** reruns, corrections and late arrivals are demonstrated in both demos and covered by tests.
+
+## Improvements from the plan
+
+- **GridPulse:** added the plan's canonical `daily_state_power` view (`energy_required_mu`, `energy_supplied_mu`, `shortfall_mu`, `shortfall_pct`, `source_id`, `source_file_id`, `source_version`, `quality_status`) over the gold table.
+- **Mausam Grid:** added `dew_point_2m` and `wind_speed_100m` to the ingested variables, with range checks and daily aggregates. The bundled samples were re-fetched to include them, and the demo output was regenerated.
