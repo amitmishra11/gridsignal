@@ -1,4 +1,4 @@
-import csv
+﻿import csv
 import shutil
 from pathlib import Path
 
@@ -36,7 +36,7 @@ def test_full_load_and_rerun_is_idempotent(env):
     inbox, db = env
     a = P.run(inbox, db)
     b = P.run(inbox, db)
-    assert a["gold_rows"] == 21 and a["files_failed"] == 0
+    assert a["gold_rows"] == 35 and a["files_failed"] == 0
     assert b["files_new"] == 0 and b["gold_updated"] == 0 and b["gold_inserted"] == 0
     assert a["fingerprint"] == b["fingerprint"]
     con = P.connect(db)
@@ -61,7 +61,7 @@ def test_corrupt_file_is_quarantined_not_fatal(env):
     inbox, db = env
     (inbox / "raw" / "19.11.25_NLDC_PSP_BAD.xls").write_bytes(b"junk")
     s = P.run(inbox, db)
-    assert s["files_failed"] == 1 and s["gold_rows"] == 21
+    assert s["files_failed"] == 1 and s["gold_rows"] == 35
 
 
 def test_correction_wins_and_is_logged(env):
@@ -85,3 +85,4 @@ def test_agent_reports_caveats(env, monkeypatch):
     P.run(inbox, db)
     out = answer("What was the energy required in Goa on 21 Nov 2025?", P.connect(db))
     assert "Goa 2025-11-21" in out and "LATE_ARRIVAL" in out and "Caveat" in out
+

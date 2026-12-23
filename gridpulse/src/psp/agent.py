@@ -1,4 +1,4 @@
-"""Small deterministic Q&A agent over the gold layer (no LLM / API key needed).
+﻿"""Small deterministic Q&A agent over the gold layer (no LLM / API key needed).
 
 It parses the question into an intent (state, date or range, metric), answers from
 gold_state_daily only, and always appends the quality flags of the rows it used plus the
@@ -21,7 +21,7 @@ METRICS = {
     "peak": ("max_demand_met_mw", "max demand met (MW)"),
 }
 STANDING = ("Energy required is derived (met + shortage). Reported shortage is near-zero for these states, so it is a lower bound "
-            "on unmet demand. Data are 7 days, 3 states, from Grid-India Daily PSP reports.")
+            "on unmet demand. Data are 7 days, 5 states, from Grid-India Daily PSP reports.")
 
 
 def parse(q: str):
@@ -47,7 +47,7 @@ def answer(q: str, con=None) -> str:
         args += [d.isoformat() for d in dates]
     rows = [dict(r) for r in con.execute(sql + " ORDER BY state_name,data_date", args)]
     if not rows:
-        return "No data for that question in scope (Maharashtra, Goa, Tripura; 17-23 Nov 2025).\n\nCaveat: " + STANDING
+        return "No data for that question in scope (Gujarat, Maharashtra, Karnataka, Goa, Tripura; 17-23 Nov 2025).\n\nCaveat: " + STANDING
     usable = [r for r in rows if r[col] is not None]
     lines = []
     if agg and usable:
@@ -66,3 +66,4 @@ def answer(q: str, con=None) -> str:
     if notes:
         out += "\n\nQuality flags on rows used:\n- " + "\n- ".join(notes)
     return out + "\n\nCaveat: " + STANDING
+

@@ -1,11 +1,11 @@
-﻿# Mausam Grid – reliable weather data product for Indian states and districts
+# Mausam Grid – reliable weather data product for Indian states and districts
 
 A reproducible pipeline that turns gridded weather data (ERA5 reanalysis + ECMWF IFS forecast runs) into
 **trustworthy district- and state-level daily weather tables**, a **point-query** capability, a
 **forecast-vs-actual** view and an **"as-of" (what did we know then?)** view – with provenance, quality flags,
 idempotent reruns, late-forecast handling and reanalysis corrections.
 
-* Regions: **Goa (state + 2 districts)** and **Tripura (state + 8 districts)** – a small coastal state and an inland north-eastern one.
+* Regions: **Maharashtra Konkan / Mumbai coast (state-level region + 7 districts)**, **Goa (state + 2 districts)**, **Sikkim (state + 4 districts)** and **Tripura (state + 8 districts)**. Maharashtra is limited to its seven coastal districts (Mumbai City/Suburban, Thane, Palghar, Raigad, Ratnagiri, Sindhudurg) because the whole state would need ~800 grid nodes per run; the region id is `MH`.
 * Actuals: **7 days, 2026-12-07 … 2026-12-13** of ERA5. Forecasts: **nine 00 UTC IFS 0.25° runs (2026-12-05 … 2026-12-13)**, 4 forecast days each.
 * Everything runs offline from the bundled sample files (`data/samples/raw`, ~0.2 MB).
 

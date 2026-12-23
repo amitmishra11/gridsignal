@@ -10,6 +10,7 @@ def main(argv=None):
     sp.add_parser("demo")
     sp.add_parser("run")
     sp.add_parser("report")
+    sp.add_parser("export", help="write the warehouse to Parquet (needs duckdb)")
     a = sp.add_parser("acquire")
     a.add_argument("--era5", nargs=2, metavar=("START", "END"))
     a.add_argument("--runs", nargs=2, metavar=("FIRST", "LAST"), help="00 UTC runs, e.g. 2026-12-05T00:00 2026-12-13T00:00")
@@ -27,6 +28,9 @@ def main(argv=None):
     elif args.cmd == "report":
         from . import analysis
         print("wrote", analysis.write_report())
+    elif args.cmd == "export":
+        from . import export
+        print("wrote", export.to_parquet())
     elif args.cmd == "acquire":
         from . import acquire
         acquire.main(args.era5, args.runs)

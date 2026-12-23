@@ -13,6 +13,7 @@ def main(argv=None):
     r = sub.add_parser("run", help="ingest an inbox (dir with raw files + manifest.csv) and rebuild gold")
     r.add_argument("--inbox", default=str(C.SAMPLES_DIR)); r.add_argument("--db", default=str(C.DB_PATH))
     sub.add_parser("report", help="write docs/example_results.md")
+    sub.add_parser("export", help="write the warehouse to Parquet (needs duckdb)")
     a = sub.add_parser("ask", help="ask the agent"); a.add_argument("question")
     q = sub.add_parser("acquire", help="download from Grid-India (needs internet)")
     q.add_argument("--out", default=str(C.ROOT / "data" / "incoming"))
@@ -26,6 +27,9 @@ def main(argv=None):
     elif args.cmd == "report":
         from .analysis import write_report
         print("wrote", write_report())
+    elif args.cmd == "export":
+        from .export import to_parquet
+        print("wrote", to_parquet())
     elif args.cmd == "ask":
         from .agent import answer
         print(answer(args.question))

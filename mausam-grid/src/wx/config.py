@@ -1,4 +1,4 @@
-"""Scope, variables, thresholds."""
+﻿"""Scope, variables, thresholds."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -10,16 +10,16 @@ DB_PATH = WAREHOUSE / "weather.db"
 BRONZE_DIR = WAREHOUSE / "bronze_files"
 
 STEP = 0.25  # native grid spacing of ERA5 and ECMWF IFS 0.25 deg (Open-Meteo)
-STATES = ["GA", "TR"]  # Goa, Tripura
+STATES = ["GA", "TR", "MH", "SK"]  # Goa, Tripura, Maharashtra (Konkan coast), Sikkim
 # nodes requested = every 0.25 deg node whose cell touches a state polygon
 VARIABLES = {
     # name: (unit as returned by Open-Meteo, lo, hi) plausible hourly range
-    "temperature_2m": ("°C", -5.0, 50.0),
+    "temperature_2m": ("°C", -45.0, 50.0),
     "wind_speed_10m": ("km/h", 0.0, 200.0),
     "precipitation": ("mm", 0.0, 150.0),
     "shortwave_radiation": ("W/m²", 0.0, 1400.0),
     "cloud_cover": ("%", 0.0, 100.0),
-    "dew_point_2m": ("°C", -30.0, 40.0),
+    "dew_point_2m": ("°C", -50.0, 40.0),
     "wind_speed_100m": ("km/h", 0.0, 250.0),
 }
 # daily aggregation of the (areal-mean) hourly series -> list of (suffix, func)
@@ -42,3 +42,5 @@ IST_OFFSET_MIN = 330          # daily aggregation is on the India (IST) civil da
 MIN_HOURS_FULL_DAY = 24
 GRID_TOL_DEG = 0.01           # returned grid node vs requested node
 COVERAGE_MIN = 0.99           # share of a region's area covered by requested nodes
+
+

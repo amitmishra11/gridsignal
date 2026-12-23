@@ -11,7 +11,7 @@ CAVEATS = """
 - States report a shortage of 0.0 MU on almost every day, so `shortfall_pct` is a **lower bound** on unmet demand
   (load-shedding and distribution-level outages are not captured; figures are telemetered at the transmission level).
 - Values are SCADA/RLDC-reported with no audit trail; the PDF fallback is rounded to 0.1 MU.
-- Seven days, three states: patterns here are illustrations, not seasonal conclusions.
+- Seven days, five states: patterns here are illustrations, not seasonal conclusions.
 """
 
 
@@ -37,7 +37,7 @@ def build_report(con=None) -> str:
 
     share = q("SELECT state_name, ROUND(100.0*SUM(energy_required_mu)/(SELECT SUM(energy_required_mu) FROM gold_state_daily),1) "
               "FROM gold_state_daily GROUP BY state_code")
-    parts += ["## 3. Share of the three-state total\n", _md(share, ["state", "% of required energy"]), ""]
+    parts += ["## 3. Share of the five-state total\n", _md(share, ["state", "% of required energy"]), ""]
 
     wk = q("SELECT state_name, CASE WHEN CAST(strftime('%w',data_date) AS INT) IN (0,6) THEN 'weekend' ELSE 'weekday' END k, "
            "ROUND(AVG(energy_required_mu),2) FROM gold_state_daily WHERE energy_required_mu IS NOT NULL GROUP BY 1,2 ORDER BY 1,2")
@@ -59,3 +59,4 @@ def write_report(path: Path = C.ROOT / "docs" / "example_results.md"):
     path.parent.mkdir(exist_ok=True)
     path.write_text(build_report(), encoding="utf-8")
     return path
+

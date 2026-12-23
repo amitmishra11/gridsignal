@@ -1,10 +1,10 @@
-﻿# GridPulse – reliable state-level power data product
+# GridPulse – reliable state-level power data product
 
 A small, reproducible data product that turns **Grid-India (NLDC) Daily PSP reports** into a trustworthy
 **state × day** table of electricity demand/supply, with provenance, quality flags, idempotent reruns,
 late-arrival and correction handling, and a rule-based Q&A "agent" that answers with caveats.
 
-* States: **Maharashtra (MH), Goa (GA), Tripura (TR)** – a large, a small and a north-eastern state, so scale and data-quality differences show up.
+* States: **Gujarat (GJ), Maharashtra (MH), Karnataka (KA), Goa (GA), Tripura (TR)** – three large industrial states (as in the project plan) plus a small and a north-eastern state, so scale and data-quality differences show up.
 * Window: **data dates 2025-11-17 … 2025-11-23** (7 days, 21 state-days).
 * Everything runs offline from bundled real sample files (`data/samples/raw`, 14 files, ~13 MB).
 
@@ -103,7 +103,7 @@ Automation: schedule `acquire` then `run` daily (cron / Task Scheduler / GitHub 
 ## 5. Example analytical results (`docs/example_results.md`)
 Generated from the gold table: daily table, 7-day profile per state, peak days, load factor, flagged rows. Highlights:
 Maharashtra peaked at **548.4 MU on 2025-11-22**; Goa ~13–15 MU/day; Tripura 3.7–6.5 MU/day with 19-Nov flagged `WARN_LOAD_FACTOR_IMPLAUSIBLE`.
-Reported shortages are ~0 for all three states in this window.
+Reported shortages are ~0 for all five states in this window.
 
 ## 6. The agent
 `python -m psp ask "<question>"` – a deterministic, rule-based intent parser (state, date/range, metric, max/min/average/compare) that queries **gold only**, prints the answer, the **quality flags of every row used**, and a caveat (derived metric, lower bound, coverage). It refuses to invent data for missing days and says they are missing. It deliberately avoids an LLM so answers are reproducible and testable; the same query layer could back an LLM tool.
@@ -112,7 +112,7 @@ Reported shortages are ~0 for all three states in this window.
 XLS vs PDF agreement, previous-day semantics, full load + idempotent rerun, PDF fallback → XLS upgrade, corrupt file quarantine, correction with audit log, agent caveats.
 
 ## 8. Assumptions, trade-offs, limitations
-* Three states / one week keeps the sample small; the code is generic over `config.STATES` and dates.
+* Five states / one week keeps the sample small; the code is generic over `config.STATES` and dates.
 * "Energy required" is derived and a lower bound; true unrestricted demand is not published here.
 * PDF parsing is regex-based on text extraction – robust for this layout, validated, but would need updating if NLDC changes the template.
 * The correction file is synthetic (no real revision occurred in the window); it demonstrates the mechanism.

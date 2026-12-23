@@ -1,4 +1,4 @@
-"""Static configuration: scope, name mapping, source priority, thresholds."""
+﻿"""Static configuration: scope, name mapping, source priority, thresholds."""
 from datetime import date
 from pathlib import Path
 
@@ -8,16 +8,18 @@ WAREHOUSE_DIR = ROOT / "warehouse"
 DB_PATH = WAREHOUSE_DIR / "power.db"
 BRONZE_DIR = WAREHOUSE_DIR / "bronze_files"
 
-# Scope: three states, seven days (data date, not publication date).
+# Scope: five states, seven days (data date, not publication date).
 WINDOW_START = date(2025, 11, 17)
 WINDOW_END = date(2025, 11, 23)
-STATES = {"MH": "Maharashtra", "GA": "Goa", "TR": "Tripura"}
+STATES = {"GJ": "Gujarat", "MH": "Maharashtra", "KA": "Karnataka", "GA": "Goa", "TR": "Tripura"}
 
 # Name used by the source -> canonical code. Everything else is bronze-only.
 STATE_ALIASES = {
     "maharashtra": "MH",
     "goa": "GA",
     "tripura": "TR",
+    "gujarat": "GJ",
+    "karnataka": "KA",
 }
 
 # Lower number wins. XLS keeps 2 decimals; the PDF rounds to 1 decimal.
@@ -39,3 +41,4 @@ LATE_AFTER_DAYS = 2          # published more than N days after the data date
 XLS_PDF_TOLERANCE_MU = 0.06  # PDF rounds to 0.1 MU, so allow half a unit + epsilon
 OUTLIER_RATIO = (0.6, 1.6)   # vs median of the same state in the window
 LOAD_FACTOR_RANGE = (0.4, 1.05)
+

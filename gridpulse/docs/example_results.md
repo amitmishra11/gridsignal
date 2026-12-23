@@ -11,6 +11,20 @@
 | 2025-11-21 | GA | 15.0 | 0.0 | 15.0 | 0.0 | LATE_ARRIVAL |
 | 2025-11-22 | GA | 15.2 | 0.0 | 15.2 | 0.0 | OK |
 | 2025-11-23 | GA | 14.0 | 0.0 | 14.0 | 0.0 | LATE_ARRIVAL |
+| 2025-11-17 | GJ | 405.9 | 0.0 | 405.9 | 0.0 | OK |
+| 2025-11-18 | GJ | 413.7 | 0.0 | 413.7 | 0.0 | OK |
+| 2025-11-19 | GJ | 412.5 | 0.0 | 412.5 | 0.0 | OK |
+| 2025-11-20 | GJ | 421.2 | 0.0 | 421.2 | 0.0 | OK |
+| 2025-11-21 | GJ | 427.5 | 0.0 | 427.5 | 0.0 | LATE_ARRIVAL |
+| 2025-11-22 | GJ | 432.6 | 0.0 | 432.6 | 0.0 | OK |
+| 2025-11-23 | GJ | 413.5 | 0.0 | 413.5 | 0.0 | LATE_ARRIVAL |
+| 2025-11-17 | KA | 275.47 | 0.0 | 275.47 | 0.0 | OK |
+| 2025-11-18 | KA | 275.14 | 0.0 | 275.14 | 0.0 | OK |
+| 2025-11-19 | KA | 281.51 | 0.0 | 281.51 | 0.0 | OK |
+| 2025-11-20 | KA | 283.38 | 0.0 | 283.38 | 0.0 | OK |
+| 2025-11-21 | KA | 284.16 | 0.0 | 284.16 | 0.0 | LATE_ARRIVAL |
+| 2025-11-22 | KA | 267.84 | 0.0 | 267.84 | 0.0 | OK |
+| 2025-11-23 | KA | 244.68 | 0.0 | 244.68 | 0.0 | LATE_ARRIVAL |
 | 2025-11-17 | MH | 519.6 | 0.0 | 519.6 | 0.0 | OK |
 | 2025-11-18 | MH | 524.7 | 0.0 | 524.7 | 0.0 | OK |
 | 2025-11-19 | MH | 531.6 | 0.0 | 531.6 | 0.0 | OK |
@@ -31,6 +45,8 @@
 | state | avg required MU/day | total required MU | total shortage MU | peak demand met MW | avg load factor | days with data |
 |---|---|---|---|---|---|---|
 | Goa | 14.31 | 100.2 | 0.0 | 744.0 | 0.835 | 7 |
+| Gujarat | 418.13 | 2926.9 | 0.0 | 21969.0 | 0.826 | 7 |
+| Karnataka | 273.17 | 1912.2 | 0.0 | 15978.0 | 0.759 | 7 |
 | Maharashtra | 535.16 | 3746.1 | 0.0 | 26139.0 | 0.862 | 7 |
 | Tripura | 4.69 | 32.9 | 0.0 | 256.0 | 0.805 | 7 |
 
@@ -38,9 +54,11 @@
 
 | state | % of required energy |
 |---|---|
-| Goa | 2.6 |
-| Maharashtra | 96.6 |
-| Tripura | 0.8 |
+| Goa | 1.1 |
+| Gujarat | 33.6 |
+| Karnataka | 21.9 |
+| Maharashtra | 43.0 |
+| Tripura | 0.4 |
 
 ## 4. Weekday vs weekend (Sat/Sun = 22-23 Nov)
 
@@ -48,6 +66,10 @@
 |---|---|---|
 | Goa | weekday | 14.2 |
 | Goa | weekend | 14.6 |
+| Gujarat | weekday | 416.16 |
+| Gujarat | weekend | 423.05 |
+| Karnataka | weekday | 279.93 |
+| Karnataka | weekend | 256.26 |
 | Maharashtra | weekday | 530.46 |
 | Maharashtra | weekend | 546.9 |
 | Tripura | weekday | 5.02 |
@@ -57,7 +79,9 @@
 
 | state | range % |
 |---|---|
+| Gujarat | 6.4 |
 | Maharashtra | 5.4 |
+| Karnataka | 14.5 |
 | Goa | 14.0 |
 | Tripura | 59.0 |
 
@@ -65,8 +89,8 @@
 
 | selected source | quality flag | rows |
 |---|---|---|
-| GRIDINDIA_PSP_XLS | OK | 14 |
-| GRIDINDIA_PSP_XLS | LATE_ARRIVAL | 6 |
+| GRIDINDIA_PSP_XLS | OK | 24 |
+| GRIDINDIA_PSP_XLS | LATE_ARRIVAL | 10 |
 | GRIDINDIA_PSP_XLS | WARN_LOAD_FACTOR_IMPLAUSIBLE | 1 |
 
 
@@ -75,4 +99,4 @@
 - States report a shortage of 0.0 MU on almost every day, so `shortfall_pct` is a **lower bound** on unmet demand
   (load-shedding and distribution-level outages are not captured; figures are telemetered at the transmission level).
 - Values are SCADA/RLDC-reported with no audit trail; the PDF fallback is rounded to 0.1 MU.
-- Seven days, three states: patterns here are illustrations, not seasonal conclusions.
+- Seven days, five states: patterns here are illustrations, not seasonal conclusions.
