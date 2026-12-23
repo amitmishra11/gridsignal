@@ -106,3 +106,7 @@ Weights/coverage/location; rerun idempotency; corrupt file and unit-change quara
 * **Precipitation daily maxima / wind gusts** are taken from areal-mean hourly series, so they understate point extremes.
 * **Not done**: population weighting, additional models (GFS), true station data, 6-hourly cycles, agent/Q&A layer (query functions are ready to back one), scheduler config.
 
+
+## Second forecast provider: NOAA GFS (GRIB2)
+
+wx/gfs.py downloads only the needed GRIB2 messages (2 m temperature and dewpoint, 10 m and 100 m u/v wind) from NOAA's public AWS bucket via byte ranges, decodes them with cfgrib/xarray, derives wind speed and direction from u/v, and area-weights them onto the same regions. The cropped result of the 2026-12-07 00Z run is bundled (data/samples/gfs), and section 7 of docs/example_results.md compares it with ERA5. Install equirements-gfs.txt to rebuild it with python -m wx.gfs_cli. It is not yet a full pipeline product with versioning.

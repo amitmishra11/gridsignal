@@ -1,4 +1,4 @@
-"""Generates docs/example_results.md from the main warehouse (the six analyses required by the brief)."""
+﻿"""Generates docs/example_results.md from the main warehouse (the six analyses required by the brief)."""
 from . import config as C, pipeline as P, query as Q
 
 DAY = ("2026-12-07", "2026-12-13")
@@ -73,10 +73,17 @@ def write_report():
         rows.append((s, f"{sum(d * 24 for d in daily) / len(daily) / 1000:.2f}", f"{pk:.0f}", f"{sum(cc) / len(cc):.0f}%"))
     L += _md(["state", "mean daily GHI kWh/m²", "peak hourly W/m²", "mean cloud cover"], rows)
 
-    L += ["## 7. Point query (bilinear)", ""]
+    L += ["## 7. Second forecast provider: NOAA GFS (GRIB2) vs ERA5, 2 m temperature", "",
+          "GFS 0.25° run 2026-12-07 00Z, leads 24-60 h every 6 h, decoded from GRIB2 with cfgrib (`python -m wx.gfs_cli`).", ""]
+    from . import gfs
+    L += _md(["region", "n", "bias °C", "MAE °C"],
+             [(v["region"], v["n"], f"{v['bias']:+.2f}", f"{v['mae']:.2f}") for v in gfs.compare(con)])
+
+    L += ["## 8. Point query (bilinear)", ""]
     pt = Q.point(con, 15.4909, 73.8278, "temperature_2m", "2026-12-10T06:00")
     L += [f"Panaji (15.4909, 73.8278), 2026-12-10 06:00 UTC: **{pt['value']:.2f} {pt['unit']}** in region `{pt['region']}`; nodes used: "
           + ", ".join(f"{n['node']} w={n['weight']}" for n in pt["nodes"]) + f" ({pt['nodes'][0]['product']})", ""]
     path = C.ROOT / "docs" / "example_results.md"
     path.write_text("\n".join(L) + "\n", encoding="utf-8")
     return path
+

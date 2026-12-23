@@ -87,3 +87,12 @@ def test_point_query_bilinear_and_outside_grid(env):
     assert abs(sum(n["weight"] for n in exact["nodes"]) - 1) < 1e-6
     with pytest.raises(LookupError):
         Q.point(con, 19.0, 75.0, "temperature_2m", "2026-12-10T06:00")
+
+
+def test_gfs_wind_and_sample():
+    from wx import gfs
+    assert gfs.wind(3, 4)[0] == 5
+    assert abs(gfs.wind(0, -5)[1]) < 1e-9          # wind from the north
+    assert abs(gfs.wind(-1, 0)[1] - 90) < 1e-9     # wind from the east
+    sample = __import__("json").loads(gfs.SAMPLE.read_text(encoding="utf-8"))
+    assert set(sample["valid"][next(iter(sample["valid"]))]) >= set(C.STATES)

@@ -87,7 +87,18 @@ Hourly W/m² is the mean over the hour, so a day's energy is the sum of its hour
 | MH | 5.31 | 773 | 3% |
 | SK | 2.67 | 633 | 70% |
 
-## 7. Point query (bilinear)
+## 7. Second forecast provider: NOAA GFS (GRIB2) vs ERA5, 2 m temperature
+
+GFS 0.25° run 2026-12-07 00Z, leads 24-60 h every 6 h, decoded from GRIB2 with cfgrib (`python -m wx.gfs_cli`).
+
+| region | n | bias °C | MAE °C |
+|---|---|---|---|
+| GA | 7 | +0.19 | 1.78 |
+| TR | 7 | -1.85 | 2.24 |
+| MH | 7 | +0.03 | 1.28 |
+| SK | 7 | -2.78 | 2.78 |
+
+## 8. Point query (bilinear)
 
 Panaji (15.4909, 73.8278), 2026-12-10 06:00 UTC: **31.09 °C** in region `GA-NORTH_GOA`; nodes used: (15.25, 73.75) w=0.0251, (15.25, 74.0) w=0.0113, (15.5, 73.75) w=0.6637, (15.5, 74.0) w=0.2999 (ERA5_FINAL)
 
