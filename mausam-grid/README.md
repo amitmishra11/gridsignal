@@ -1,4 +1,4 @@
-# Assignment 2 – Reliable weather data product for Indian states and districts
+﻿# Mausam Grid – reliable weather data product for Indian states and districts
 
 A reproducible pipeline that turns gridded weather data (ERA5 reanalysis + ECMWF IFS forecast runs) into
 **trustworthy district- and state-level daily weather tables**, a **point-query** capability, a
@@ -105,3 +105,4 @@ Weights/coverage/location; rerun idempotency; corrupt file and unit-change quara
 * **Time zones**: hourly storage is UTC; daily metrics are IST days (edge days partial).
 * **Precipitation daily maxima / wind gusts** are taken from areal-mean hourly series, so they understate point extremes.
 * **Not done**: population weighting, additional models (GFS), true station data, 6-hourly cycles, agent/Q&A layer (query functions are ready to back one), scheduler config.
+

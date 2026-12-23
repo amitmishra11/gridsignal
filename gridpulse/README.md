@@ -1,4 +1,4 @@
-# Assignment 1 – Reliable state-level power data product
+﻿# GridPulse – reliable state-level power data product
 
 A small, reproducible data product that turns **Grid-India (NLDC) Daily PSP reports** into a trustworthy
 **state × day** table of electricity demand/supply, with provenance, quality flags, idempotent reruns,
@@ -119,3 +119,4 @@ XLS vs PDF agreement, previous-day semantics, full load + idempotent rerun, PDF 
 * SQLite was chosen for zero-setup reproducibility; the layered schema ports directly to Postgres/Delta.
 * Not done: state-level hourly/15-minute data, generation-mix by state, orchestration config, alerting.
 * `vendor/pypdf` was used locally only because `pip` was broken on the build machine; it is git-ignored and `requirements.txt` is authoritative.
+
