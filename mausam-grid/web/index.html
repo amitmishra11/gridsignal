@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mausam Grid – weather dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<style>
+body{font-family:system-ui,Segoe UI,sans-serif;margin:0;background:#f2f7f6;color:#1b2430}
+header{background:#0f5c55;color:#fff;padding:14px 24px}header h1{margin:0;font-size:20px}header small{opacity:.8}
+main{padding:20px 24px;max-width:1200px;margin:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px}
+.card{background:#fff;border-radius:8px;padding:16px;box-shadow:0 1px 3px #0002;margin-bottom:16px}
+h2{font-size:15px;margin:0 0 10px}table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:5px 8px;border-bottom:1px solid #e3e8ef;text-align:right}th:first-child,td:first-child{text-align:left}th{background:#e9f2f1}
+select,input,button{padding:6px 10px;font-size:14px;margin:2px}button{background:#0f5c55;color:#fff;border:0;border-radius:4px;cursor:pointer}
+#pt{background:#e9f2f1;padding:10px;border-radius:6px;margin-top:10px;white-space:pre-wrap}svg{width:100%;background:#f7fbfa;border-radius:6px}
+</style></head><body>
+<header><h1>Mausam Grid <small>– versioned district/state weather (ERA5 + ECMWF IFS)</small></h1></header>
+<main>
+<div class="card">
+ Region <select id="reg"></select> Metric <select id="met"></select>
+ From <input type="date" id="s"> To <input type="date" id="e">
+ As-of <input id="asof" placeholder="optional ISO ts, e.g. 2026-12-12T00:00:00" size="28"> <button onclick="draw()">Update</button>
+</div>
+<div class="grid">
+ <div class="card"><h2>Observed (ERA5) vs latest forecast</h2><canvas id="c1"></canvas></div>
+ <div class="card"><h2>Forecast skill by lead day (temperature_2m_mean)</h2><canvas id="c2"></canvas></div>
+</div>
+<div class="grid">
+ <div class="card"><h2>Coverage map</h2><svg id="map" viewBox="0 0 400 300"></svg></div>
+ <div class="card"><h2>Point query (bilinear on 0.25° nodes)</h2>
+  Lat <input id="lat" size="7" value="19.07"> Lon <input id="lon" size="7" value="72.88">
+  <select id="var"></select> <input id="ts" size="20" value="2026-12-10T06:00"> <button onclick="pt()">Query</button><div id="pt"></div></div>
+</div>
+<div class="card"><h2>Daily values with provenance</h2><div style="max-height:320px;overflow:auto"><table id="tb"></table></div></div>
+<div class="grid">
+ <div class="card"><h2>Data-quality checks</h2><div style="max-height:260px;overflow:auto"><table id="dq"></table></div></div>
+ <div class="card"><h2>Change log (latest)</h2><div style="max-height:260px;overflow:auto"><table id="chg"></table></div></div>
+</div>
+</main>
+<script>
+const $=i=>document.getElementById(i),j=u=>fetch(u).then(r=>r.json());
+const tbl=(el,rows,cols)=>{el.innerHTML='<tr>'+cols.map(c=>`<th>${c}</th>`).join('')+'</tr>'+rows.map(r=>'<tr>'+cols.map(c=>`<td>${r[c]==null?'':(typeof r[c]==='number'?+r[c].toFixed(3):r[c])}</td>`).join('')+'</tr>').join('')};
+let c1,c2;
+async function init(){
+ const m=await j('/api/meta');
+ $('reg').innerHTML=m.regions.map(r=>`<option>${r}</option>`).join('');
+ $('met').innerHTML=m.metrics.map(r=>`<option>${r}</option>`).join('');$('met').value='temperature_2m_mean';
+ $('var').innerHTML=Object.entries(m.variables).map(([k,u])=>`<option value="${k}">${k} (${u})</option>`).join('');
+ $('s').value=m.dates.lo;$('e').value=m.dates.hi;
+ tbl($('dq'),await j('/api/quality'),['status','check_name','file_id','detail']);
+ tbl($('chg'),await j('/api/changes?limit=100'),['tbl','key','change_type','old_value','new_value','reason']);
+ map(await j('/api/regions.geojson'));
+ const v=await j('/api/verification');
+ const regs=[...new Set(v.map(x=>x.region))].filter(r=>!r.includes('-'));
+ c2=new Chart($('c2'),{type:'line',data:{labels:[...new Set(v.map(x=>x.lead_days))].sort((a,b)=>a-b),datasets:regs.map(r=>({label:r+' MAE °C',data:v.filter(x=>x.region===r).map(x=>x.mae)}))}});
+ $('reg').onchange=$('met').onchange=draw;draw();
+}
+async function draw(){
+ const q=new URLSearchParams({region:$('reg').value,metric:$('met').value,start:$('s').value,end:$('e').value});
+ if($('asof').value)q.set('as_of',$('asof').value);
+ const d=await j('/api/series?'+q);
+ tbl($('tb'),d.actual,['date','value','product','known_ts','flag','n_hours','version_no']);
+ if(c1)c1.destroy();
+ c1=new Chart($('c1'),{type:'line',data:{labels:d.actual.map(r=>r.date),datasets:[{label:'ERA5 observed',data:d.actual.map(r=>r.value),borderColor:'#0f5c55'},{label:'Latest forecast',data:d.forecast.map(r=>r.value),borderColor:'#dd6b20',borderDash:[5,4]}]}});
+}
+async function pt(){
+ const q=new URLSearchParams({lat:$('lat').value,lon:$('lon').value,variable:$('var').value,valid_ts:$('ts').value});
+ const r=await fetch('/api/point?'+q),d=await r.json();
+ $('pt').textContent=r.ok?`${d.value.toFixed(2)} ${d.unit}  (region ${d.region})\nnodes: `+d.nodes.map(n=>`${n.node} w=${n.weight} ${n.product}`).join('\n       '):d.detail;
+}
+function map(g){
+ const pts=[];const walk=c=>typeof c[0]==='number'?pts.push(c):c.forEach(walk);
+ g.features.forEach(f=>walk(f.geometry.coordinates));
+ const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ const sc=Math.min(380/(x1-x0),280/(y1-y0));
+ const P=c=>`${((c[0]-x0)*sc+10).toFixed(1)},${((y1-c[1])*sc+10).toFixed(1)}`;
+ const ring=r=>'M'+r.map(P).join('L')+'Z';
+ const path=geo=>(geo.type==='Polygon'?[geo.coordinates]:geo.coordinates).map(p=>p.map(ring).join('')).join('');
+ $('map').innerHTML=g.features.map(f=>`<path d="${path(f.geometry)}" fill="#9fd3cb" stroke="#0f5c55" stroke-width=".6"><title>${Object.values(f.properties).slice(0,3).join(' ')}</title></path>`).join('');
+}
+init();
+</script></body></html>

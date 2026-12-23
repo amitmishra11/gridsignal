@@ -120,3 +120,14 @@ XLS vs PDF agreement, previous-day semantics, full load + idempotent rerun, PDF 
 * Not done: state-level hourly/15-minute data, generation-mix by state, orchestration config, alerting.
 * `vendor/pypdf` was used locally only because `pip` was broken on the build machine; it is git-ignored and `requirements.txt` is authoritative.
 
+
+## Web UI (full stack)
+
+A FastAPI backend (src/psp/api.py) serves the gold tables, quality results, change log and the Q&A agent as JSON, and a static dashboard (web/index.html, Chart.js) consumes it.
+
+```powershell
+$env:PYTHONPATH='src'; python -m psp run; python -m psp.api   # http://127.0.0.1:8001
+```
+
+Endpoints: `/api/states`, `/api/daily?state=GJ`, `/api/summary`, `/api/quality`, `/api/changes`, `/api/ask?q=...`. The dashboard needs internet for the Chart.js CDN.
+

@@ -110,3 +110,14 @@ Weights/coverage/location; rerun idempotency; corrupt file and unit-change quara
 ## Second forecast provider: NOAA GFS (GRIB2)
 
 wx/gfs.py downloads only the needed GRIB2 messages (2 m temperature and dewpoint, 10 m and 100 m u/v wind) from NOAA's public AWS bucket via byte ranges, decodes them with cfgrib/xarray, derives wind speed and direction from u/v, and area-weights them onto the same regions. The cropped result of the 2026-12-07 00Z run is bundled (data/samples/gfs), and section 7 of docs/example_results.md compares it with ERA5. Install equirements-gfs.txt to rebuild it with python -m wx.gfs_cli. It is not yet a full pipeline product with versioning.
+
+## Web UI (full stack)
+
+A FastAPI backend (src/wx/api.py) exposes daily series with as-of replay, forecast skill, point queries, DQ and change log; a static dashboard (web/index.html, Chart.js) consumes it.
+
+```powershell
+$env:PYTHONPATH='src'; python -m wx run; python -m wx.api   # http://127.0.0.1:8002
+```
+
+Endpoints: `/api/meta`, `/api/series`, `/api/verification`, `/api/point`, `/api/quality`, `/api/changes`, `/api/regions.geojson`. The dashboard has region/metric/as-of controls, observed-vs-forecast chart, skill chart, coverage map and a point-query form.
+
