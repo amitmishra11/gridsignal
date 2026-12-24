@@ -1,28 +1,64 @@
-# Bharat Signal - reliable data products for India
+# GridSignal – reliable power and weather data you can trace
 
-Two data products, each self-contained (own README, code, sample data, tests):
+GridSignal turns two public data streams into versioned, quality-flagged data products behind **one full-stack app** (FastAPI + React/Vite):
 
-| Folder | Problem | Highlights |
-|---|---|---|
-| [`gridpulse`](gridpulse/README.md) | Reliable **state-level power data** (Gujarat, Maharashtra, Karnataka, Goa, Tripura) from Grid-India Daily PSP reports | XLS/PDF source priority, late files, corrections, quarantine, audit log, Q&A agent with caveats |
-| [`mausam-grid`](mausam-grid/README.md) | Reliable **weather data for Indian states/districts** (Maharashtra Konkan coast, Goa, Sikkim, Tripura) from ERA5 + ECMWF IFS runs | Grid→district area weighting, point queries, forecast-vs-actual, as-of view, preliminary→final corrections, late forecast runs |
+| Product | Folder | Data | Highlights |
+|---|---|---|---|
+| **GridPulse** | [`gridpulse`](gridpulse/README.md) | State power for 5 states (Gujarat, Maharashtra, Karnataka, Goa, Tripura), 17–23 Nov 2025, from Grid-India Daily PSP reports (XLS + PDF) | XLS/PDF source priority, late files, corrections, quarantine, audit log, derived demand |
+| **SkyGrid** | [`skygrid`](skygrid/README.md) | Weather for 4 states, 21 districts and any point, 7–13 Dec 2026, from ERA5 reanalysis and nine ECMWF IFS runs | Grid → district area weights, point queries, forecast vintages, as-of replay, preliminary → final corrections, late runs |
 
-Both use a bronze → silver → gold layout on SQLite, are idempotent, and run offline from bundled samples (`python -m psp demo` / `python -m wx demo`).
+Both use bronze → silver → gold on SQLite (Parquet export through DuckDB), are idempotent, and run offline from bundled samples.
 
+## Quick start
 
-## Alignment with the planning notes
+```bash
+pip install -r requirements.txt       # Python 3.11+
+python -m app                         # builds missing warehouses, serves http://127.0.0.1:8000
+```
 
-How the projects follow `detailed_plan_both_assignments.md`:
+- Dashboard: <http://127.0.0.1:8000> – the React build in `app/web` is served by FastAPI
+- API docs (Swagger): <http://127.0.0.1:8000/docs>
+- Node 18+ is needed only to rebuild the frontend: `cd frontend && npm install && npm run build` (writes `app/web`)
 
-- **States:** GridPulse covers Gujarat, Maharashtra, Karnataka (the plan's states) plus Goa and Tripura. Mausam Grid covers Goa, Sikkim, Tripura and Maharashtra's Konkan / Mumbai coast. The whole state of Maharashtra would need about 800 grid nodes per run, which is too heavy for the free Open-Meteo API, so the plan's "Maharashtra (Mumbai coast)" is implemented as the seven coastal districts. States are config-driven.
-- **GridPulse canonical table:** the `daily_state_power` view exposes the plan's columns (`energy_required_mu`, `energy_supplied_mu`, `shortfall_mu`, `shortfall_pct`, `source_id`, `source_file_id`, `source_version`, `quality_status`).
-- **Mausam Grid variables:** temperature, dewpoint, 10 m and 100 m wind, precipitation, cloud cover and shortwave radiation (GHI). Daily GHI energy is derived from the hourly means.
-- **Analyses:** GridPulse has the daily comparison, average shortfall, 7-day shortfall % and unusual-day analyses. Mausam Grid's report has the six analyses in the plan (district temperature, hourly state trend, forecast-vs-reanalysis error, wind comparison, precipitation distribution, GHI).
-- **Storage:** SQLite is the working store. `python -m psp export` and `python -m wx export` write Parquet files through DuckDB.
-- **Reliability demos:** reruns, corrections and late arrivals are demonstrated in both demos and covered by tests.
+## What the app gives you
 
-Known gaps against the plan:
+- **Overview** – headline counts and links to both products.
+- **GridPulse** – Daily data (per-state and per-day charts, provenance table, lineage modal), Analytics (the four analyses), Reliability lab, Ask the data, Sources.
+- **SkyGrid** – Explore (observed vs latest forecast, as-of replay, forecast vintages, daily rows with provenance), Map & point (choropleth plus bilinear point query), Forecast skill (bias and MAE by lead), Analyses (the six analyses), Reliability lab, Ask the data, Sources.
+- **Reliability lab** – one button per product runs a five-stage scenario (first run, idempotent rerun, late arrival, correction, rerun) on a fresh temporary warehouse. The main warehouse is not touched.
+- **Ask the data** – deterministic rule-based agent (no LLM, no API key). Every answer lists the rows used and their quality flags, and adds a standing caveat.
+- Light/dark theme, responsive layout, hash routes (`#/overview`, `#/power/<tab>`, `#/weather/<tab>`).
 
-- **GridPulse sources:** the two source types are the Grid-India PSP XLS and PDF. CEA and SLDC sources are not included.
-- **Mausam Grid sources:** ERA5 and ECMWF IFS are read through Open-Meteo rather than raw CDS files. NOAA GFS is read as real GRIB2 (cfgrib/xarray, `wx/gfs.py`) as a second forecast provider, but only as a standalone comparison with a bundled cropped sample, not as a full pipeline product.
-- **Sikkim:** the 0.25° grid is coarse over the Himalaya, so values there (large forecast bias, wet hours) should be treated with caution.
+## API
+
+| Prefix | Endpoints |
+|---|---|
+| `/api` | `GET /overview` |
+| `/api/power` | `GET meta`, `daily`, `summary`, `analytics`, `lineage?state=&date=`, `quality`, `changes`, `runs`, `sources`, `ask?q=`; `POST demo` |
+| `/api/weather` | `GET meta`, `series?region=&metric=&start=&end=&as_of=`, `vintages?region=&metric=&date=&as_of=`, `verification?metric=`, `point?lat=&lon=&variable=&valid_ts=&kind=&issue_ts=`, `map_values?metric=&date=&as_of=`, `analytics`, `quality`, `changes`, `runs`, `sources`, `regions.geojson`, `ask?q=`; `POST demo` |
+
+## Scope of the bundled samples
+
+- **GridPulse:** 5 states × 7 days = **35 state-days**, 14 real Grid-India files (7 XLS + 7 PDF). The 18-Nov correction used in the demo is synthetic and labelled as such. CEA and SLDC sources are not included.
+- **SkyGrid:** **25 regions** (4 states + 21 districts), declared window 2026-12-07 … 2026-12-13 IST, stored days 2026-12-07 … 2026-12-14 (edge days are `PARTIAL_DAY`), **11 daily metrics** from 7 variables, **9 forecast runs**; 2,200 actual gold rows and 12,375 forecast rows from 10 bronze files. Boundaries: geoBoundaries gbOpen (CC BY 4.0). The preliminary ERA5 snapshot in the demo is synthetic.
+- Sample `known_ts` values are nominal (forecast runs: issue + 7 h; final ERA5: 2026-12-19) because all weather samples were back-filled on 2026-12-23. The real fetch time is kept in `fetch_ts`.
+- Sikkim is hilly and the 0.25° grid (~25 km) is coarse there; treat its values and errors with caution.
+
+## Reliability in one line
+
+Files are keyed by SHA-256 and skipped when already loaded; gold is rebuilt deterministically and fingerprinted per run; missing data appears as `MISSING` instead of vanishing; late arrivals, source upgrades and corrections are flagged and logged with old and new values; as-of replay re-evaluates the rules using only data known at that time.
+
+## Tests
+
+```bash
+pytest app/tests -q                   # API tests for the unified app
+(cd gridpulse && pytest -q)           # 7 GridPulse pipeline tests
+(cd skygrid && pytest -q)             # 7 SkyGrid pipeline tests
+```
+
+Product CLIs (run from each product folder with `PYTHONPATH=src`):
+
+```bash
+cd gridpulse && PYTHONPATH=src python -m psp demo   # also: run, report, ask, acquire, export
+cd skygrid   && PYTHONPATH=src python -m wx demo    # also: run, report, ask, point, acquire, export
+```

@@ -1,0 +1,14 @@
+# GridSignal – unified app (FastAPI serves the JSON API and the built React dashboard)
+fastapi>=0.110
+uvicorn>=0.29
+# GridPulse: Grid-India XLS/PDF parsing
+xlrd>=2.0
+openpyxl>=3.1
+pypdf>=4.0
+# SkyGrid: grid maths and region geometry
+numpy>=1.26
+shapely>=2.0
+# Parquet export (gridpulse / skygrid `export` CLI) and tests
+duckdb
+httpx
+pytest>=8.0

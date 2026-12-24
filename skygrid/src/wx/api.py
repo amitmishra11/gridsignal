@@ -1,4 +1,4 @@
-"""Mausam Grid web API + static UI.  Run: python -m wx.api  (http://127.0.0.1:8002)"""
+"""SkyGrid legacy web API + static UI.  Run: python -m wx.api  (http://127.0.0.1:8002)"""
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from . import config as C, pipeline as P, query as Q
 
 WEB = Path(__file__).resolve().parents[2] / "web"
-app = FastAPI(title="Mausam Grid API")
+app = FastAPI(title="SkyGrid API")
 
 
 def _rows(sql, args=()):

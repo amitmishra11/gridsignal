@@ -319,5 +319,8 @@ def run(inbox=None, db=None):
         stats["run_id"] = run_id
         con.execute("INSERT INTO pipeline_run VALUES(?,?,?)",
                     (run_id, datetime.now(timezone.utc).isoformat(timespec="seconds"), json.dumps(stats)))
+    # Point lookups read silver_grid by (lat, lon, variable, valid_ts): index once, after bulk inserts.
+    con.execute("CREATE INDEX IF NOT EXISTS ix_sg_point ON silver_grid(lat, lon, variable, valid_ts)")
+    con.commit()
     return stats
 

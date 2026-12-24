@@ -5,7 +5,7 @@ A small, reproducible data product that turns **Grid-India (NLDC) Daily PSP repo
 late-arrival and correction handling, and a rule-based Q&A "agent" that answers with caveats.
 
 * States: **Gujarat (GJ), Maharashtra (MH), Karnataka (KA), Goa (GA), Tripura (TR)** – three large industrial states (as in the project plan) plus a small and a north-eastern state, so scale and data-quality differences show up.
-* Window: **data dates 2025-11-17 … 2025-11-23** (7 days, 21 state-days).
+* Window: **data dates 2025-11-17 … 2025-11-23** (7 days, 5 states, **35 state-days**).
 * Everything runs offline from bundled real sample files (`data/samples/raw`, 14 files, ~13 MB).
 
 ## 1. Source selection
@@ -94,9 +94,9 @@ Automation: schedule `acquire` then `run` daily (cron / Task Scheduler / GitHub 
 
 ## 4. Demo walkthrough (`python -m psp demo`, saved in `docs/demo_output.txt`)
 
-1. **First run** with 21/23 Nov files absent, the 20-Nov XLS absent and one corrupt file → 21 gold rows; 21 and 23 Nov `MISSING`; 20 Nov served from PDF (`FALLBACK_PDF`); corrupt file quarantined; run continues.
+1. **First run** with 21/23 Nov files absent, the 20-Nov XLS absent and one corrupt file → 35 gold rows; 21 and 23 Nov `MISSING`; 20 Nov served from PDF (`FALLBACK_PDF`); corrupt file quarantined; run continues.
 2. **Rerun, same input** → 0 new files, 0 inserts/updates, same fingerprint, no duplicate keys.
-3. **Late files arrive** (21 & 23 Nov, plus the 20-Nov XLS) → 9 gold updates, `LATE_ARRIVAL` flags, PDF → XLS upgrade (e.g. TR 4.2 → 4.22).
+3. **Late files arrive** (21 & 23 Nov, plus the 20-Nov XLS) → 15 gold updates (10 late rows filled + 5 PDF → XLS upgrades), `LATE_ARRIVAL` flags, e.g. TR 4.2 → 4.22.
 4. **Correction** – a *synthetic* revised 18-Nov file (MH energy met 524.7 → 531.2, TR shortage 0 → 0.35; clearly labelled synthetic, published 25 Nov) → rows flagged `REVISED|SOURCE_DISAGREE`, version 2, audit trail in `gold_change_log`, full lineage query shows the three candidate silver rows.
 5. **Rerun again** → idempotent.
 
@@ -123,11 +123,12 @@ XLS vs PDF agreement, previous-day semantics, full load + idempotent rerun, PDF 
 
 ## Web UI (full stack)
 
-A FastAPI backend (src/psp/api.py) serves the gold tables, quality results, change log and the Q&A agent as JSON, and a static dashboard (web/index.html, Chart.js) consumes it.
+The current UI is the **GridSignal** app at the repository root: a FastAPI backend with a React/Vite dashboard served at <http://127.0.0.1:8000> (tabs: Daily data, Analytics, Reliability lab, Ask the data, Sources; JSON under `/api/power/*`, Swagger at `/docs`).
 
-```powershell
-$env:PYTHONPATH='src'; python -m psp run; python -m psp.api   # http://127.0.0.1:8001
+```bash
+pip install -r ../requirements.txt
+python -m app            # from the repository root
 ```
 
-Endpoints: `/api/states`, `/api/daily?state=GJ`, `/api/summary`, `/api/quality`, `/api/changes`, `/api/ask?q=...`. The dashboard needs internet for the Chart.js CDN.
+A legacy static dashboard is still available: `PYTHONPATH=src python -m psp.api` on <http://127.0.0.1:8001> (`web/index.html`, Chart.js from CDN; endpoints `/api/states`, `/api/daily?state=GJ`, `/api/summary`, `/api/quality`, `/api/changes`, `/api/ask?q=...`).
 
