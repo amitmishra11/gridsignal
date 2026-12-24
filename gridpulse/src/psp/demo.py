@@ -18,8 +18,11 @@ INBOX = DEMO / "inbox"
 CORR = C.ROOT / "data" / "corrections" / "18.11.25_NLDC_PSP_corrected.xlsx"
 
 
-def make_correction():
-    """Re-publication of the 18-Nov report with revised values (synthetic, clearly labelled)."""
+def make_correction(dest=None):
+    """Re-publication of the 18-Nov report with revised values (synthetic, clearly labelled).
+
+    Written to the isolated demo folder by default, never over the bundled sample data.
+    """
     import openpyxl
     src = C.SAMPLES_DIR / "raw" / "18.11.25_NLDC_PSP_285.xls"
     rows = _sheet_rows(src)
@@ -31,8 +34,10 @@ def make_correction():
         if "Tripura" in out:          # energy shortage 0.0 -> 0.35
             out[-1] = "0.35"
         ws.append([float(c) if c.replace(".", "", 1).replace("-", "", 1).isdigit() and c != "" else c for c in out])
-    CORR.parent.mkdir(parents=True, exist_ok=True)
-    wb.save(CORR)
+    dest = Path(dest) if dest else DEMO / CORR.name
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    wb.save(dest)
+    return dest
 
 
 def stage(names, manifest_all):
@@ -65,7 +70,7 @@ def main():
     C.BRONZE_DIR = DEMO / "bronze_files"; P.C.BRONZE_DIR = C.BRONZE_DIR
     db = DEMO / "power.db"
     manifest = {r["file_name"]: r for r in csv.DictReader(open(C.SAMPLES_DIR / "manifest.csv", encoding="utf-8-sig"))}
-    make_correction()
+    corr = make_correction()
 
     # Stage 1: first delivery. 21 & 23 Nov are not yet published, the 20-Nov XLS is missing (PDF only),
     # and one file is corrupt.
@@ -93,8 +98,8 @@ def main():
     show("3. Late files arrive (21 & 23 Nov published ~5 weeks later; 20-Nov XLS upgrades the PDF fallback)", s, con)
 
     # Stage 4: correction.
-    shutil.copy2(CORR, INBOX / "raw" / CORR.name)
-    rows.append({"file_name": CORR.name, "source": "GRID_INDIA", "report_type": "GRIDINDIA_PSP_XLS", "publish_ts_ist": "2025-11-25T12:00:00",
+    shutil.copy2(corr, INBOX / "raw" / corr.name)
+    rows.append({"file_name": corr.name, "source": "GRID_INDIA", "report_type": "GRIDINDIA_PSP_XLS", "publish_ts_ist": "2025-11-25T12:00:00",
                  "source_url": "synthetic-correction", "api_id": ""})
     write_manifest(rows)
     s = P.run(INBOX, db)

@@ -64,14 +64,14 @@ def test_corrupt_file_is_quarantined_not_fatal(env):
     assert s["files_failed"] == 1 and s["gold_rows"] == 35
 
 
-def test_correction_wins_and_is_logged(env):
-    from psp.demo import make_correction, CORR
-    make_correction()
+def test_correction_wins_and_is_logged(env, tmp_path):
+    from psp.demo import make_correction
+    corr = make_correction(tmp_path / "18.11.25_NLDC_PSP_corrected.xlsx")
     inbox, db = env
     P.run(inbox, db)
-    shutil.copy2(CORR, inbox / "raw" / CORR.name)
+    shutil.copy2(corr, inbox / "raw" / corr.name)
     with open(inbox / "manifest.csv", "a", newline="", encoding="utf-8") as f:
-        csv.writer(f).writerow([CORR.name, "GRID_INDIA", "GRIDINDIA_PSP_XLS", "2025-11-25T12:00:00", "x", ""])
+        csv.writer(f).writerow([corr.name, "GRID_INDIA", "GRIDINDIA_PSP_XLS", "2025-11-25T12:00:00", "x", ""])
     P.run(inbox, db)
     con = P.connect(db)
     r = con.execute("SELECT * FROM gold_state_daily WHERE state_code='MH' AND data_date='2025-11-18'").fetchone()

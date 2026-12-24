@@ -50,7 +50,7 @@
 | Maharashtra | 535.16 | 3746.1 | 0.0 | 26139.0 | 0.862 | 7 |
 | Tripura | 4.69 | 32.9 | 0.0 | 256.0 | 0.805 | 7 |
 
-## 3. Share of the three-state total
+## 3. Share of the five-state total
 
 | state | % of required energy |
 |---|---|
