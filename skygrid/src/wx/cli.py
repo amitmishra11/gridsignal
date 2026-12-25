@@ -15,7 +15,7 @@ def main(argv=None):
     q.add_argument("question")
     a = sp.add_parser("acquire")
     a.add_argument("--era5", nargs=2, metavar=("START", "END"))
-    a.add_argument("--runs", nargs=2, metavar=("FIRST", "LAST"), help="00 UTC runs, e.g. 2026-12-05T00:00 2026-12-13T00:00")
+    a.add_argument("--runs", nargs=2, metavar=("FIRST", "LAST"), help="00 UTC runs, e.g. 2026-12-04T00:00 2026-12-13T00:00")
     q = sp.add_parser("point")
     q.add_argument("lat", type=float)
     q.add_argument("lon", type=float)

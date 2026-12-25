@@ -185,7 +185,7 @@ export default function Daily({ meta }) {
               <h3>{single ? `Energy required vs supplied — ${stateName}` : 'Energy required by state and day'}</h3>
               <p className="card-sub">
                 {single
-                  ? 'MU per day. Reported shortage is plotted as a third bar; it is 0.0 on nearly every state-day.'
+                  ? 'MU per day. Reported shortage is plotted as a third bar; it is 0.0 on all 35 state-days in this window.'
                   : 'MU per day. Pick one state above to see required vs supplied vs reported shortage side by side.'}
               </p>
             </div>
@@ -230,7 +230,7 @@ export default function Daily({ meta }) {
           scroll
           rowProps={(r) => ({ className: 'click', onClick: () => setLineage({ state: r.state_code, date: r.data_date }) })}
         />
-        <div className="mt"><Callout>Energy required is derived (met + reported shortage). Reported shortage is 0.0 on most state-days, so shortfall % is a lower bound on unmet demand.</Callout></div>
+        <div className="mt"><Callout>Energy required is derived (met + reported shortage). Reported shortage is 0.0 MU on every state-day in this window (35 of 35), so energy required equals energy met and shortfall % is a lower bound on unmet demand.</Callout></div>
       </div>
 
       {lineage && <LineageModal req={lineage} onClose={() => setLineage(null)} />}

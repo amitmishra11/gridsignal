@@ -35,6 +35,9 @@ export default function Explore({ meta }) {
   const [series, setSeries] = useState(null);
   const [err, setErr] = useState(null);
   const [vin, setVin] = useState(null);
+  const [hVar, setHVar] = useState('temperature_2m');
+  const [hDay, setHDay] = useState('2026-12-10');
+  const [hourly, setHourly] = useState(null);
 
   const asOf = asOfSel === '' ? '' : asOfSel === '__custom' ? (custom.length === 16 ? `${custom}:00` : custom) : asOfSel;
 
@@ -53,6 +56,18 @@ export default function Explore({ meta }) {
     );
     return () => { alive = false; };
   }, [region, metric, start, end, asOf]);
+
+  useEffect(() => {
+    let alive = true;
+    setHourly(null);
+    const p = { region, variable: hVar, date: hDay };
+    if (asOf) p.as_of = asOf;
+    api('/api/weather/hourly', p).then(
+      (d) => { if (alive) setHourly(d); },
+      () => { if (alive) setHourly({ hours: [], rule: '' }); },
+    );
+    return () => { alive = false; };
+  }, [region, hVar, hDay, asOf]);
 
   useEffect(() => {
     let alive = true;
@@ -186,6 +201,65 @@ export default function Explore({ meta }) {
           )}
         </ChartFrame>
         <Legend items={[{ name: 'Observed (ERA5)', color: 'var(--b)' }, { name: 'Latest forecast (IFS)', color: 'var(--c)', dash: true }]} />
+      </div>
+
+      <div className="card gap-top">
+        <div className="card-head">
+          <div>
+            <h3>Hourly values — {regionLabel}</h3>
+            <p className="card-sub">
+              Hourly weather for every region, from the regional hourly series. Hours are UTC on one IST civil day
+              (00:30–23:30 IST). Forecast: every run is kept; the default for each hour is the latest-issued run covering it.
+            </p>
+          </div>
+          <div className="field">
+            <label htmlFor="ex-hvar">Variable</label>
+            <select id="ex-hvar" value={hVar} onChange={(e) => setHVar(e.target.value)}>
+              {Object.entries(meta.variables || {}).map(([k, v]) => <option key={k} value={k}>{v.label} ({v.unit})</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="ex-hday">IST day</label>
+            <input id="ex-hday" type="date" value={hDay} min={meta.dates.data_lo} max={meta.dates.data_hi} onChange={(e) => setHDay(e.target.value)} />
+          </div>
+        </div>
+        {!hourly && <div className="skeleton" style={{ height: 120 }} />}
+        {hourly && hourly.hours.length > 0 && (
+          <>
+            <ChartFrame height={260}>
+              {(w) => (
+                <LineChart
+                  width={w}
+                  height={260}
+                  unit={hourly.unit}
+                  labels={hourly.hours.map((h) => h.ist_time)}
+                  series={[
+                    { name: 'Observed (ERA5)', color: 'var(--b)', values: hourly.hours.map((h) => h.actual?.value ?? null) },
+                    { name: 'Forecast (IFS)', color: 'var(--c)', dash: '6 4', area: false, values: hourly.hours.map((h) => h.forecast?.value ?? null) },
+                  ]}
+                  empty="No hourly values for this day"
+                />
+              )}
+            </ChartFrame>
+            <Legend items={[{ name: 'Observed (ERA5)', color: 'var(--b)' }, { name: 'Forecast (IFS)', color: 'var(--c)', dash: true }]} />
+            <Table
+              cols={[
+                { label: 'IST', k: 'ist_time' },
+                { label: 'UTC', k: 'valid_ts', fmt: (v) => String(v).slice(11, 16) },
+                { label: `ERA5 (${hourly.unit})`, render: (r) => fmt(r.actual?.value, 2) },
+                { label: 'Product', render: (r) => r.actual?.product || '—' },
+                { label: `Default forecast (${hourly.unit})`, render: (r) => fmt(r.forecast?.value, 2) },
+                { label: 'Run (UTC)', render: (r) => (r.forecast ? tsShort(r.forecast.issue_ts) : '—') },
+                { label: 'Lead', render: (r) => (r.forecast ? `${r.forecast.lead_hours} h` : '—') },
+                { label: 'Runs', k: 'forecast_runs', cls: 'num' },
+                { label: 'Flag', render: (r) => (r.forecast ? <Flags value={r.forecast.flag} /> : '—') },
+              ]}
+              rows={hourly.hours}
+              scroll
+            />
+            <div className="mt"><Callout>{hourly.rule}</Callout></div>
+          </>
+        )}
       </div>
 
       <div className="card gap-top">

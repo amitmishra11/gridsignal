@@ -187,7 +187,7 @@ export default function Reliability({ meta }) {
             {demo.running ? <><span className="spin" /> Running on a fresh warehouse…</> : (demo.data ? 'Run again (cached)' : 'Run the reliability demo')}
           </button>
         </div>
-        {demo.running && <div className="mt"><Callout>This takes about a minute. It ingests the bundled sample files into an isolated SQLite database and computes grid weights…</Callout></div>}
+        {demo.running && <div className="mt"><Callout>The first run takes about 2–3 minutes: it ingests the 11 bundled sample files into an isolated SQLite database and computes grid weights. Later runs return the cached result in a few seconds.</Callout></div>}
         {demo.error && <div className="mt"><Callout tone="warn">{demo.error}</Callout></div>}
         {demo.data && (
           <>

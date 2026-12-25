@@ -39,21 +39,21 @@ SOURCES = {
         "publisher": "ECMWF, via the Open-Meteo single-runs API",
         "report": "One file per model run; 'what did we expect, based on information available then'.",
         "url": "https://single-runs-api.open-meteo.com/v1/forecast?models=ecmwf_ifs025&run=...",
-        "used_for": "Nine 00 UTC runs (2026-12-05..13), 4 forecast days each; every target hour is covered by several runs and all vintages are kept.",
+        "used_for": "Ten 00 UTC runs (2026-12-04..13: one a day from three days before the 7 Dec period to its last day), 96 UTC hours each (4 days, so at least three days ahead); on IST civil days a run spans 5 dates (lead 0-4) with the edge dates PARTIAL_DAY. Every target hour is covered by several runs and all vintages are kept.",
         "status": "Forecast run, tier 1; a re-delivered run replaces itself, runs never overwrite each other.",
         "units": "Same canonical units as ERA5 after harmonisation by the provider; unit drift is rejected as a hard validation error.",
         "gaps": "Third-party redistribution layer; provider methodology changes are not detectable. Runs are 0.25 deg (~25 km), so small districts share cells.",
-        "automation": "`python -m wx acquire --runs 2026-12-05T00:00 2026-12-13T00:00`; archived in bronze with issue time and known time.",
+        "automation": "`python -m wx acquire --runs 2026-12-04T00:00 2026-12-13T00:00`; archived in bronze with issue time and known time.",
     },
     "boundaries": {
-        "name": "geoBoundaries gbOpen India ADM1 + ADM2 (simplified)",
-        "publisher": "geoBoundaries (William & Mary geoLab)",
-        "report": "State and district polygons, cut to Goa, Tripura, Sikkim and the Maharashtra Konkan/Mumbai coast.",
+        "name": "geoBoundaries gbOpen India ADM1 + ADM2",
+        "publisher": "geoBoundaries (William & Mary geoLab); ADM1: DataMeet India community; ADM2: Pathways Data Pvt. Ltd. / lgdirectory.gov.in",
+        "report": "State and district polygons for all districts and the states of Goa, Tripura, Maharashtra and Sikkim (50 districts + 4 states = 54 regions).",
         "url": "https://www.geoboundaries.org/",
-        "licence": "CC BY 4.0",
-        "version": "gbOpen IND ADM1/ADM2 snapshot bundled in data/boundaries/regions.geojson (25 regions: 4 states, 21 districts).",
+        "licence": "ADM1: Creative Commons Attribution 2.5 India (CC BY 2.5 IN); ADM2: Open Data Commons Open Database License 1.0 (ODbL 1.0)",
+        "version": "gbOpen IND ADM1 (boundary ID IND-ADM1-93758946, year represented 2011) + ADM2 (boundary ID IND-ADM2-76128533, year represented 2021), retrieved 2026-12-23; full metadata is stored in data/boundaries/regions.geojson (top-level 'metadata'). The ADM2 release lists 4 Sikkim districts; the 2 created in 2021 (Pakyong, Soreng) are not in it.",
         "used_for": "Area weights (cell intersect region x cos(lat)), coastline handling (only land inside the polygon counts) and point-in-region lookup.",
-        "gaps": "Boundaries change over time; districts smaller than a 0.25 deg cell share values. Districts are assigned to a state by a representative point in the ADM1 polygon.",
+        "gaps": "Boundaries change over time; districts smaller than a 0.25 deg cell share values (Mumbai fits in 2 cells). Districts are assigned to a state by a representative point in the ADM1 polygon. Sikkim's 2021 boundary snapshot predates 2 new districts.",
         "automation": "Downloaded once and bundled; refresh requires a new snapshot and a rebuild (boundary version is part of the data contract).",
     },
     "second_provider": {
@@ -77,7 +77,7 @@ SOURCES = {
         {"variable": "Solar radiation (GHI)", "source_field": "shortwave_radiation (W/m2, preceding-hour mean)", "canonical_unit": "W/m2", "daily": "mean; kWh/m2 from the hourly sum / 1000"},
     ],
     "notes": [
-        "Sample known_ts values are nominal (forecast runs: issue + 7 h; final ERA5: 2026-12-19) because all sample files were back-filled on 2026-12-23; the real fetch time is kept in fetch_ts. Live acquisition uses the true fetch time.",
+        "Sample known_ts values are nominal (forecast runs: issue + 7 h; final ERA5: 2026-12-19) because the sample files were fetched after the fact (2026-12-23/24); the real fetch time is kept in fetch_ts. Live acquisition uses the true fetch time.",
         "The preliminary ERA5 snapshot used in the reliability demo is synthetic (final values +0.8 degC, rain x1.3, wind x1.05) and clearly labelled; no real preliminary capture exists.",
         "Hourly values are stored in UTC; daily metrics are IST civil days, so the first and last day of a UTC-bounded request are PARTIAL_DAY and excluded from verification.",
         "Area weighting uses polygon intersection x cos(latitude) (planar, not geodesic); a coastal cell contributes in proportion to the land share inside the polygon.",
@@ -351,6 +351,25 @@ def vintages(region: str, metric: str, day: str, as_of: str | None = None):
         con.close()
 
 
+def hourly(region: str, variable: str, day: str, as_of: str | None = None):
+    """Hourly (UTC) values for one region and one IST day, with the default forecast and as-of replay."""
+    regs = geo.regions()
+    if region not in regs:
+        raise KeyError(f"unknown region {region!r}")
+    if variable not in C.VARIABLES:
+        raise KeyError(f"unknown variable {variable!r}")
+    day = _valid_iso_date(day)
+    if as_of:
+        as_of = datetime.fromisoformat(as_of).isoformat(timespec="seconds")
+    con = P.connect()
+    try:
+        out = Q.region_hourly(con, region, variable, day, as_of)
+        out["variable_label"] = VAR_LABEL.get(variable, variable)
+        return out
+    finally:
+        con.close()
+
+
 def verification(metric: str = "temperature_2m_mean"):
     con = P.connect()
     try:
@@ -455,15 +474,35 @@ def analytics():
     con = P.connect()
     try:
         lo, hi = con.execute("SELECT MIN(date), MAX(date) FROM gold_actual_daily").fetchone()
+        # Declared ERA5 window comes from the archived request; all statistics use full IST days
+        # inside it (partial edge days are excluded, matching the verification rule).
+        win = {"start": lo, "end": hi}
+        mf = C.SAMPLES_DIR / "manifest.jsonl"
+        if mf.exists():
+            for line in mf.read_text(encoding="utf-8-sig").splitlines():
+                if line.strip():
+                    m = json.loads(line)
+                    if m.get("product") == "ERA5_FINAL" and m.get("start") and m.get("end"):
+                        win = {"start": m["start"], "end": m["end"]}
+        w_lo, w_hi = win["start"], win["end"]
+        full_days = [r[0] for r in con.execute(
+            "SELECT DISTINCT date FROM gold_actual_daily WHERE date BETWEEN ? AND ? "
+            "AND flag NOT LIKE '%PARTIAL_DAY%' ORDER BY 1", (w_lo, w_hi))]
+        f_lo, f_hi = (full_days[0], full_days[-1]) if full_days else (w_lo, w_hi)
+        partial_days = [r[0] for r in con.execute(
+            "SELECT DISTINCT date FROM gold_actual_daily WHERE date BETWEEN ? AND ? "
+            "AND flag LIKE '%PARTIAL_DAY%' ORDER BY 1", (w_lo, w_hi))]
+        IST = "datetime(valid_ts, '+330 minutes')"
         states = list(C.STATES)
         regs = geo.regions()
         districts = [rid for rid, r in regs.items() if r["level"] == "district"]
 
-        # 1. District-wise average temperature
+        # 1. District-wise average temperature (full IST days only)
         dist_t = []
         for rid in districts:
             rows = _rows(con, "SELECT date, value FROM gold_actual_daily WHERE region_id=? "
-                              "AND metric='temperature_2m_mean' AND date BETWEEN ? AND ? ORDER BY date", (rid, lo, hi))
+                              "AND metric='temperature_2m_mean' AND date BETWEEN ? AND ? "
+                              "AND flag NOT LIKE '%PARTIAL_DAY%' ORDER BY date", (rid, f_lo, f_hi))
             if not rows:
                 continue
             vals = [r["value"] for r in rows]
@@ -479,20 +518,20 @@ def analytics():
         diurnal = {"hours": list(range(24)), "series": {}, "unit": "degC"}
         for s in states:
             hs = {r["h"]: r["v"] for r in con.execute(
-                "SELECT ((CAST(substr(valid_ts,12,2) AS INT)*60 + 330)/60) % 24 AS h, AVG(value) v "
-                "FROM silver_region_hourly WHERE product='ERA5_FINAL' AND region_id=? AND variable='temperature_2m' "
-                "AND substr(valid_ts,1,10) BETWEEN ? AND ? GROUP BY h", (s, lo, hi))}
+                f"SELECT CAST(strftime('%H', {IST}) AS INT) AS h, AVG(value) v "
+                f"FROM silver_region_hourly WHERE product='ERA5_FINAL' AND region_id=? AND variable='temperature_2m' "
+                f"AND date({IST}) BETWEEN ? AND ? GROUP BY h", (s, f_lo, f_hi))}
             if hs:
                 diurnal["series"][s] = [_round(hs.get(h), 2) for h in range(24)]
         # state daily temperature series (trend)
         state_trend = {"dates": [], "series": {}}
         dates = [r[0] for r in con.execute("SELECT DISTINCT date FROM gold_actual_daily WHERE date BETWEEN ? AND ? "
-                                           "ORDER BY date", (lo, hi))]
+                                           "ORDER BY date", (w_lo, w_hi))]
         state_trend["dates"] = dates
         for s in states:
             m = {r["date"]: r["value"] for r in con.execute(
                 "SELECT date, value FROM gold_actual_daily WHERE region_id=? AND metric='temperature_2m_mean' "
-                "AND date BETWEEN ? AND ?", (s, lo, hi))}
+                "AND date BETWEEN ? AND ?", (s, w_lo, w_hi))}
             state_trend["series"][s] = [_round(m.get(d), 2) for d in dates]
 
         # 3. Wind-speed comparison across states
@@ -500,7 +539,8 @@ def analytics():
         for s in states:
             def agg(var, how):
                 r = con.execute("SELECT AVG(value), MAX(value) FROM gold_actual_daily WHERE region_id=? "
-                                "AND metric=? AND date BETWEEN ? AND ?", (s, f"{var}_{how}", lo, hi)).fetchone()
+                                "AND metric=? AND date BETWEEN ? AND ? AND flag NOT LIKE '%PARTIAL_DAY%'",
+                                (s, f"{var}_{how}", f_lo, f_hi)).fetchone()
                 return r
             w10m, w10x = agg("wind_speed_10m", "mean")[0], agg("wind_speed_10m", "max")[1]
             w100m = agg("wind_speed_100m", "mean")[0]
@@ -516,7 +556,8 @@ def analytics():
         bcount = {b[0]: 0 for b in buckets}
         for rid in districts:
             rows = _rows(con, "SELECT date, value FROM gold_actual_daily WHERE region_id=? "
-                              "AND metric='precipitation_sum' AND date BETWEEN ? AND ? ORDER BY date", (rid, lo, hi))
+                              "AND metric='precipitation_sum' AND date BETWEEN ? AND ? "
+                              "AND flag NOT LIKE '%PARTIAL_DAY%' ORDER BY date", (rid, f_lo, f_hi))
             vals = [(r["date"], r["value"] or 0) for r in rows]
             for _, v in vals:
                 for label, a, b in buckets:
@@ -534,25 +575,27 @@ def analytics():
         # hourly max precipitation across the period (areal mean) per state
         precip_peak = []
         for s in states:
-            r = con.execute("SELECT MAX(value) FROM silver_region_hourly WHERE product='ERA5_FINAL' AND region_id=? "
-                            "AND variable='precipitation' AND substr(valid_ts,1,10) BETWEEN ? AND ?", (s, lo, hi)).fetchone()
+            r = con.execute(f"SELECT MAX(value) FROM silver_region_hourly WHERE product='ERA5_FINAL' AND region_id=? "
+                            f"AND variable='precipitation' AND date({IST}) BETWEEN ? AND ?", (s, f_lo, f_hi)).fetchone()
             precip_peak.append({"state_code": s, "state_name": regs[s]["name"],
                                 "peak_hour_mm": _round(r[0], 2) if r else None})
 
-        # 5. Solar radiation (GHI) patterns
+        # 5. Solar radiation (GHI) patterns: daily energy from the hourly sums on full IST days
         ghi = []
         for s in states:
-            daily = [r["value"] for r in _rows(con, "SELECT value FROM gold_actual_daily WHERE region_id=? "
-                                                          "AND metric='shortwave_radiation_mean' AND date BETWEEN ? AND ?",
-                                               (s, lo, hi)) if r["value"] is not None]
-            peak = con.execute("SELECT MAX(value) FROM silver_region_hourly WHERE product='ERA5_FINAL' AND region_id=? "
-                               "AND variable='shortwave_radiation' AND substr(valid_ts,1,10) BETWEEN ? AND ?",
-                               (s, lo, hi)).fetchone()[0]
-            cc = [r["value"] for r in _rows(con, "SELECT value FROM gold_actual_daily WHERE region_id=? "
-                                                        "AND metric='cloud_cover_mean' AND date BETWEEN ? AND ?",
-                                             (s, lo, hi)) if r["value"] is not None]
+            hourly = _rows(con, f"SELECT date({IST}) d, value FROM silver_region_hourly WHERE product='ERA5_FINAL' "
+                                f"AND region_id=? AND variable='shortwave_radiation' AND date({IST}) BETWEEN ? AND ? "
+                                f"AND value IS NOT NULL ORDER BY valid_ts", (s, f_lo, f_hi))
+            by_day = {}
+            for r in hourly:
+                by_day.setdefault(r["d"], []).append(r["value"])
+            daily = [sum(v) / 1000 for v in by_day.values()]
+            peak = max((v for vs in by_day.values() for v in vs), default=None)
+            cc = [r["value"] for r in _rows(
+                con, f"SELECT value FROM silver_region_hourly WHERE product='ERA5_FINAL' AND region_id=? "
+                     f"AND variable='cloud_cover' AND date({IST}) BETWEEN ? AND ? AND value IS NOT NULL", (s, f_lo, f_hi))]
             ghi.append({"state_code": s, "state_name": regs[s]["name"],
-                        "ghi_kwh_m2_day": _round(sum(daily) / len(daily) * 24 / 1000, 2) if daily else None,
+                        "ghi_kwh_m2_day": _round(sum(daily) / len(daily), 2) if daily else None,
                         "peak_w_m2": _round(peak, 0) if peak is not None else None,
                         "mean_cloud_pct": _round(sum(cc) / len(cc), 1) if cc else None,
                         "n_days": len(daily)})
@@ -581,7 +624,9 @@ def analytics():
             example_point = None
 
         return {
-            "period": {"start": lo, "end": hi},
+            "period": {"start": w_lo, "end": w_hi, "data_start": lo, "data_end": hi,
+                       "full_start": f_lo, "full_end": f_hi, "full_days": len(full_days),
+                       "partial_days": partial_days},
             "district_temperature": dist_t,
             "state_trend": state_trend,
             "diurnal": diurnal,
@@ -593,12 +638,13 @@ def analytics():
             "gfs": gfs,
             "example_point": example_point,
             "definitions": [
-                {"name": "district temperature", "how": "Mean of daily mean 2 m temperature over the 7 IST days, per district polygon (area-weighted)."},
-                {"name": "diurnal trend", "how": "Mean 2 m temperature by IST hour of day from ERA5_FINAL hourly regional means."},
+                {"name": "district temperature", "how": "Mean of daily mean 2 m temperature over the full IST days in the declared window (8-13 Dec 2026), per district polygon (area-weighted)."},
+                {"name": "state temperature trend", "how": "Daily mean 2 m temperature on the 7 declared IST days, area-weighted per state; 7 Dec has 19 valid hours (PARTIAL_DAY)."},
+                {"name": "diurnal trend", "how": "Mean 2 m temperature by IST hour of day from ERA5_FINAL hourly regional means over the full IST days."},
                 {"name": "forecast vs reanalysis error", "how": "Forecast minus ERA5 by lead day; bias, MAE, RMSE; PARTIAL_DAY rows excluded."},
-                {"name": "wind comparison", "how": "Mean of daily means (10 m, 100 m) and highest daily maximum, per state."},
-                {"name": "precipitation distribution", "how": "Daily totals per district and a histogram of district-days by rain amount."},
-                {"name": "GHI patterns", "how": "Mean daily global horizontal irradiation = hourly mean W/m2 x 24 / 1000, plus peak hour and cloud cover."},
+                {"name": "wind comparison", "how": "Mean of daily means (10 m, 100 m) and highest daily maximum over the full IST days, per state."},
+                {"name": "precipitation distribution", "how": "Daily totals per district and a histogram of district-days by rain amount over the full IST days."},
+                {"name": "GHI patterns", "how": "Mean daily global horizontal irradiation = sum of hourly mean W/m2 / 1000 per full IST day, plus peak hour and mean cloud cover."},
             ],
         }
     finally:

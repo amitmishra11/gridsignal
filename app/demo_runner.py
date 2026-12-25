@@ -234,7 +234,7 @@ def run_weather_demo() -> dict:
     try:
         WC.BRONZE_DIR = tmp / "bronze"
         inbox, db = tmp / "inbox", tmp / "weather.db"
-        runs = [f"ifs025_run_2026-12-{d:02d}T0000.json.gz" for d in range(5, 14)]
+        runs = [f"ifs025_run_2026-12-{d:02d}T0000.json.gz" for d in range(4, 14)]
         for n in runs:
             if n != "ifs025_run_2026-12-12T0000.json.gz":
                 WD._add(inbox, n)
@@ -264,7 +264,7 @@ def run_weather_demo() -> dict:
         f14 = WQ.latest_forecast(con, "TR", "temperature_2m_mean", "2026-12-14")
         steps.append({
             "step": 1, "key": "first_run", "badge": "First run",
-            "title": "Eight forecast runs, preliminary ERA5, one corrupt file",
+            "title": "Nine forecast runs, preliminary ERA5, one corrupt file",
             "detail": "The 12-12 run is missing, ERA5 is only a preliminary snapshot and one run file is corrupt. "
                       "The corrupt file is quarantined, actual rows are flagged PRELIMINARY, and the run completes.",
             "stats": stats_of(s1),
@@ -340,7 +340,7 @@ def run_weather_demo() -> dict:
             "facts": {"fingerprint_unchanged": s5["fingerprint"] == s4["fingerprint"]},
         })
         out = {
-            "product": "SkyGrid", "scope": "4 states, 21 districts, 7 days, 7 variables, 9 forecast runs",
+            "product": "SkyGrid", "scope": "4 states, 50 districts, 7 days, 7 variables, 10 forecast runs",
             "steps": steps,
             "synthetic_note": "The preliminary ERA5 snapshot is synthetic (final +0.8 degC, rain x1.3, wind x1.05).",
             "runtime_note": "Ran on a fresh temporary warehouse; your main warehouse is untouched.",

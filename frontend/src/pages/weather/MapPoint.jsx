@@ -163,7 +163,7 @@ export default function MapPoint({ meta }) {
           )}
         </div>
         <div className="mt">
-          <Callout>Click a region to inspect its value and drop its centre into the point query. The map is drawn from the bundled geoBoundaries polygons (CC BY 4.0) with the same area weights the pipeline uses.</Callout>
+          <Callout>Click a region to inspect its value and drop its centre into the point query. The map is drawn from the bundled geoBoundaries polygons (ADM1 CC BY 2.5 IN, ADM2 ODbL 1.0) with the same area weights the pipeline uses.</Callout>
         </div>
       </div>
 

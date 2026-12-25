@@ -33,8 +33,8 @@ def test_overview(client):
     assert r.status_code == 200
     j = r.json()
     assert j["power"]["gold_rows"] == 35
-    assert j["weather"]["regions"] == 25
-    assert j["weather"]["forecast_runs"] == 9
+    assert j["weather"]["regions"] == 54
+    assert j["weather"]["forecast_runs"] == 10
 
 
 # --------------------------------------------------------------------------- GridPulse
@@ -77,9 +77,9 @@ def test_power_ask_has_rows_flags_and_caveat(client):
 def test_weather_meta_counts(client):
     meta = client.get("/api/weather/meta").json()
     c = meta["counts"]
-    assert c["regions"] == 25 and c["states"] == 4 and c["districts"] == 21
-    assert c["runs"] == 9 and c["metrics"] == 11 and c["variables"] == 7
-    assert c["actual_rows"] == 2200 and c["forecast_rows"] == 12375
+    assert c["regions"] == 54 and c["states"] == 4 and c["districts"] == 50
+    assert c["runs"] == 10 and c["metrics"] == 11 and c["variables"] == 7
+    assert c["actual_rows"] == 4752 and c["forecast_rows"] == 29700
     assert meta["dates"]["lo"] == "2026-12-07" and meta["dates"]["hi"] == "2026-12-13"
 
 
@@ -146,16 +146,17 @@ def test_weather_point_and_out_of_grid(client):
 
 def test_weather_map_values_geojson_and_analytics(client):
     mv = client.get("/api/weather/map_values", params={"metric": "temperature_2m_mean", "date": "2026-12-10"}).json()
-    assert len(mv["values"]) == 25
+    assert len(mv["values"]) == 54
     assert mv["min"] is not None and mv["max"] is not None
 
     geo = client.get("/api/weather/regions.geojson").json()
-    assert len(geo["features"]) == 25
+    assert len(geo["features"]) == 54
+    assert geo["metadata"]["boundaryIDs"]["ADM2"] and geo["metadata"]["licence"]["ADM2"]
 
     a = client.get("/api/weather/analytics").json()
-    assert len(a["district_temperature"]) == 21
+    assert len(a["district_temperature"]) == 50
     p = a["precipitation"]
-    assert len(p["districts"]) == 21 and len(p["buckets"]) == 6
+    assert len(p["districts"]) == 50 and len(p["buckets"]) == 6
     assert len(a["ghi"]) == 4 and len(a["wind"]) == 4
     assert len(a["verification"]["by_lead"]) == 3
     assert a["example_point"] and a["example_point"]["unit"] == "°C"
@@ -169,7 +170,31 @@ def test_weather_changes_quality_runs_sources(client):
     runs = client.get("/api/weather/runs").json()
     assert runs["runs"] and runs["fingerprint"]
     src = client.get("/api/weather/sources").json()
-    assert len(src["files"]) == 10 and src["boundary_summary"]["districts"] == 21
+    assert len(src["files"]) == 11 and src["boundary_summary"]["districts"] == 50
+
+
+def test_weather_hourly(client):
+    r = client.get("/api/weather/hourly", params={"region": "MH", "variable": "temperature_2m", "date": "2026-12-10"})
+    assert r.status_code == 200
+    j = r.json()
+    assert len(j["hours"]) == 24 and j["unit"] == "°C"
+    assert j["n_hours_actual"] == 24 and j["n_hours_forecast"] == 24
+    assert j["hours"][0]["valid_ts"] == "2026-12-09T19:00"
+    assert all(h["actual"]["product"] == "ERA5_FINAL" for h in j["hours"])
+    first = j["hours"][12]
+    assert first["forecast"]["issue_ts"] == "2026-12-10T00:00:00"
+    assert first["forecast"]["lead_hours"] == 7
+    assert first["forecast_runs"] >= 3
+    # early partial day: only 19 valid hours
+    part = client.get("/api/weather/hourly", params={"region": "MH", "variable": "temperature_2m", "date": "2026-12-07"}).json()
+    assert part["n_hours_actual"] == 19
+    # as-of replay: before the 10 Dec run was known, an older run is the default
+    old = client.get("/api/weather/hourly", params={"region": "MH", "variable": "temperature_2m", "date": "2026-12-10",
+                                                     "as_of": "2026-12-10T06:00:00"}).json()
+    assert all(h["forecast"]["issue_ts"] <= "2026-12-09T00:00:00" for h in old["hours"])
+    assert old["n_hours_actual"] == 0
+    assert client.get("/api/weather/hourly", params={"region": "XX", "variable": "temperature_2m", "date": "2026-12-10"}).status_code == 404
+    assert client.get("/api/weather/hourly", params={"region": "MH", "variable": "pressure", "date": "2026-12-10"}).status_code == 404
 
 
 def test_weather_ask_point_and_verification(client):

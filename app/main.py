@@ -178,6 +178,16 @@ def weather_vintages(region: str, metric: str, date: str, as_of: str | None = No
         raise _bad(e)
 
 
+@app.get("/api/weather/hourly", tags=["SkyGrid"])
+def weather_hourly(region: str, variable: str, date: str, as_of: str | None = None):
+    try:
+        return weather.hourly(region, variable, date, as_of)
+    except KeyError as e:
+        raise _not_found(e)
+    except ValueError as e:
+        raise _bad(e)
+
+
 @app.get("/api/weather/verification", tags=["SkyGrid"])
 def weather_verification(metric: str = "temperature_2m_mean"):
     return weather.verification(metric)

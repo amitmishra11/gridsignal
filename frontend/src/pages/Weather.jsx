@@ -41,7 +41,7 @@ export default function Weather({ tab }) {
         eyebrow="SkyGrid · Weather data product"
         color="var(--b)"
         title="Weather for every district and any point"
-        sub="Hourly weather for four states, 21 districts and any point from ERA5 reanalysis and nine ECMWF IFS runs. Every forecast vintage is kept; as-of replay shows what was known at the time."
+        sub="Hourly weather for four states, 50 districts and any point from ERA5 reanalysis and ten ECMWF IFS runs. Every forecast vintage is kept; as-of replay shows what was known at the time."
         chips={chips}
         tabs={TABS.map((t) => ({ ...t, active: t.key === active }))}
         base="weather"

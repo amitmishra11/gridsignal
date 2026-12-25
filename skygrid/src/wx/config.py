@@ -10,7 +10,7 @@ DB_PATH = WAREHOUSE / "weather.db"
 BRONZE_DIR = WAREHOUSE / "bronze_files"
 
 STEP = 0.25  # native grid spacing of ERA5 and ECMWF IFS 0.25 deg (Open-Meteo)
-STATES = ["GA", "TR", "MH", "SK"]  # Goa, Tripura, Maharashtra (Konkan coast), Sikkim
+STATES = ["GA", "TR", "MH", "SK"]  # Goa, Tripura, Maharashtra, Sikkim — all districts of each state
 # nodes requested = every 0.25 deg node whose cell touches a state polygon
 VARIABLES = {
     # name: (unit as returned by Open-Meteo, lo, hi) plausible hourly range

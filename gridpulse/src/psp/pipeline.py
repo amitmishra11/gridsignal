@@ -3,7 +3,7 @@
 Design rules
 * bronze_file    : immutable raw files, identified by sha256 (re-ingesting is a no-op)
 * bronze_record  : verbatim parsed rows (all states, text values) of each file
-* silver_state_energy : typed, scoped (3 states x window), one row per file/state/date with DQ flags
+* silver_state_energy : typed, scoped (5 states x window), one row per file/state/date with DQ flags
 * gold_state_daily    : exactly one row per state/date in the window, rebuilt deterministically from silver
 * gold_change_log     : every change of a gold row (late file, correction) is recorded
 """

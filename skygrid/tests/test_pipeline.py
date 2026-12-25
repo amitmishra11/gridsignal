@@ -86,7 +86,7 @@ def test_point_query_bilinear_and_outside_grid(env):
     exact = Q.point(con, 15.5, 74.0, "temperature_2m", "2026-12-10T06:00")
     assert abs(sum(n["weight"] for n in exact["nodes"]) - 1) < 1e-6
     with pytest.raises(LookupError):
-        Q.point(con, 19.0, 75.0, "temperature_2m", "2026-12-10T06:00")
+        Q.point(con, 28.6, 77.2, "temperature_2m", "2026-12-10T06:00")   # Delhi: outside the loaded grid
 
 
 def test_gfs_wind_and_sample():
@@ -96,3 +96,27 @@ def test_gfs_wind_and_sample():
     assert abs(gfs.wind(-1, 0)[1] - 90) < 1e-9     # wind from the east
     sample = __import__("json").loads(gfs.SAMPLE.read_text(encoding="utf-8"))
     assert set(sample["valid"][next(iter(sample["valid"]))]) >= set(C.STATES)
+
+
+def test_region_hourly_winners_and_as_of(env):
+    inbox, db = env
+    P.run(inbox, db)
+    con = P.connect(db)
+    # fixture holds runs 2026-12-11 and 2026-12-13: on 13 Dec the early hours come from the 12-11 run
+    # and the hours from 00 UTC onward also get the newer 12-13 run
+    h = Q.region_hourly(con, "MH", "temperature_2m", "2026-12-13")
+    assert len(h["hours"]) == 24 and h["n_hours_actual"] == 24
+    assert h["hours"][12]["forecast"]["issue_ts"] == "2026-12-13T00:00:00"
+    assert h["hours"][0]["forecast"]["issue_ts"] == "2026-12-11T00:00:00"
+    assert h["n_runs"] == 2
+    # before the 13 Dec run is known only the 12-11 run is visible
+    old = Q.region_hourly(con, "MH", "temperature_2m", "2026-12-13", as_of="2026-12-13T06:00:00")
+    assert all(x["forecast"]["issue_ts"] <= "2026-12-11T00:00:00" for x in old["hours"])
+    # final ERA5 replaces preliminary for every hour
+    demo._add(inbox, "era5_2026-12-07_2026-12-13.json.gz")
+    P.run(inbox, db)
+    h2 = Q.region_hourly(con, "MH", "temperature_2m", "2026-12-13")
+    assert all(x["actual"]["product"] == "ERA5_FINAL" for x in h2["hours"])
+    assert h2["hours"][6]["actual"]["value"] == pytest.approx(h["hours"][6]["actual"]["value"] - 0.8, abs=1e-6)
+    old2 = Q.region_hourly(con, "MH", "temperature_2m", "2026-12-13", as_of="2026-12-15T00:00:00")
+    assert old2["hours"][6]["actual"]["value"] == pytest.approx(h["hours"][6]["actual"]["value"])

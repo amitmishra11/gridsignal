@@ -61,6 +61,7 @@ SOURCES = {
         "The PDF rounds to one decimal; XLS and PDF differing by more than 0.06 MU raise SOURCE_DISAGREE.",
         "Section layout can vary; the parser validates headers and fails loudly instead of guessing.",
         "The 18-Nov correction in the reliability demo is synthetic and labelled as such (no real revision occurred in the window).",
+        "In the bundled window, Energy Shortage (MU) and Shortage during maximum demand (MW) are 0.0 for all five states on all 7 days (checked against the XLS and PDF rows); energy required therefore equals energy met and is a lower bound on true demand.",
     ],
 }
 

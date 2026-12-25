@@ -88,13 +88,13 @@ export default function Overview() {
               </div>
             </div>
             <p>
-              Hourly weather for four states, {w.districts} districts and any point, from ERA5 reanalysis and nine ECMWF IFS
+              Hourly weather for four states, {w.districts} districts and any point, from ERA5 reanalysis and ten ECMWF IFS
               runs. Every forecast vintage is kept; as-of replay shows what was known at the time.
             </p>
             <div className="prod-stats">
               <div className="prod-stat"><b>{w.regions}</b><span>regions ({w.states.length} states + {w.districts} districts)</span></div>
               <div className="prod-stat"><b>{fmt(w.temp_mae_lead1, 2)} °C</b><span>forecast MAE at lead 1 day vs ERA5</span></div>
-              <div className="prod-stat"><b>{w.forecast_runs}</b><span>00Z forecast runs (5–13 Dec)</span></div>
+              <div className="prod-stat"><b>{w.forecast_runs}</b><span>00Z forecast runs (4–13 Dec)</span></div>
               <div className="prod-stat"><b>{w.variables}</b><span>weather variables, {w.window.days} IST days</span></div>
             </div>
             <a className="link-arrow" href="#/weather/explore">Open SkyGrid workspace →</a>
@@ -138,7 +138,7 @@ export default function Overview() {
             <h3>Scope of the bundled samples</h3>
             <ul className="clean mt">
               <li><b>GridPulse:</b> 5 states (Gujarat, Maharashtra, Karnataka, Goa, Tripura) × 7 days (17–23 Nov 2025), 14 real Grid-India files (7 XLS + 7 PDF).</li>
-              <li><b>SkyGrid:</b> 4 states, {w.districts} districts, 7 IST days (7–13 Dec 2026), 9 IFS 00Z runs (5–13 Dec), 7 variables; boundary snapshot geoBoundaries gbOpen (CC BY 4.0).</li>
+              <li><b>SkyGrid:</b> 4 states, {w.districts} districts, 7 IST days (7–13 Dec 2026), {w.forecast_runs} IFS 00Z runs (4–13 Dec), 7 variables; boundary snapshot geoBoundaries gbOpen ADM1 (CC BY 2.5 IN) + ADM2 (ODbL 1.0), version in the regions file.</li>
               <li><b>Reproducible demos:</b> each product&apos;s Reliability lab runs rerun, late-arrival and correction scenarios on a fresh temporary warehouse.</li>
               <li><b>Honest labels:</b> the power 18-Nov correction and the weather preliminary ERA5 snapshot are synthetic and marked as such; first/last IST days of the weather window are PARTIAL_DAY.</li>
             </ul>

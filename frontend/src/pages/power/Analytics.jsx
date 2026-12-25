@@ -19,8 +19,8 @@ export default function Analytics() {
   return (
     <div className="view">
       <Callout>
-        <b>How these are computed.</b> {a.derived_rule}. Reported shortage is 0.0 MU on almost every state-day, so shortfall
-        percentages are a lower bound on unmet demand (distribution-level outages are not captured).
+        <b>How these are computed.</b> {a.derived_rule}. Reported shortage is 0.0 MU on every state-day in this window
+        (35 of 35), so shortfall percentages are a lower bound on unmet demand (distribution-level outages are not captured).
       </Callout>
 
       <div className="g2 gap-top">
@@ -205,7 +205,7 @@ export default function Analytics() {
           <div className="card-head"><div><h3>Reading the numbers</h3><p className="card-sub">Limits that travel with every chart above.</p></div></div>
           <ul className="clean mt">
             <li><b>Energy required is derived</b> (met + reported shortage); Grid-India does not publish unrestricted demand.</li>
-            <li><b>Near-zero reported shortage</b> reflects transmission-level telemetry; load-shedding at distribution level is not captured, so treat shortfall as a lower bound.</li>
+            <li><b>Zero reported shortage in this window</b> (0.0 MU on all 35 state-days) reflects transmission-level telemetry; load-shedding at distribution level is not captured, so treat shortfall as a lower bound.</li>
             <li><b>Seven days and five states</b> are illustrations, not seasonal conclusions.</li>
             <li><b>PDF fallback rounds to 0.1 MU</b>; XLS keeps 2 decimals, and the difference is checked against a 0.06 MU tolerance.</li>
             <li><b>Tightest margin</b> is the day with the highest reported shortfall % (ties go to the larger requirement).</li>

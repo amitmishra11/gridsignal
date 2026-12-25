@@ -59,7 +59,7 @@ export default function Sources() {
             ]}
             rows={s.mapping}
           />
-          <div className="mt"><Callout>Derived: <span className="mono small">energy_required_mu = energy_met_mu + energy_shortage_mu</span>. Because reported shortage is near zero, this is a lower bound on true demand.</Callout></div>
+          <div className="mt"><Callout>Derived: <span className="mono small">energy_required_mu = energy_met_mu + energy_shortage_mu</span>. Reported energy shortage is 0.0 MU on all 35 state-days in this window (checked against the XLS and PDF rows), so this is a lower bound on true demand.</Callout></div>
         </div>
         <div className="card">
           <div className="card-head"><div><h3>Rejected sources and known quirks</h3><p className="card-sub">What we tested, why we did not use it, and how the parser handles the report.</p></div></div>

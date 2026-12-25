@@ -66,7 +66,7 @@ export function AgentTab() {
           <div className="mt">
             <Callout>
               <b>Standing caveat shown on every answer.</b> Energy required is derived (met + shortage). Reported shortage
-              is near-zero for these states, so it is a lower bound on unmet demand.
+              is 0.0 MU on all 35 state-days in this window, so energy required is a lower bound on unmet demand.
             </Callout>
           </div>
           <div className="mt">

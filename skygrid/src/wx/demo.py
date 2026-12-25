@@ -53,7 +53,7 @@ def main():
         shutil.rmtree(DEMO)
     C.BRONZE_DIR = DEMO / "bronze"
     inbox, db = DEMO / "inbox", DEMO / "weather.db"
-    runs = [f"ifs025_run_2026-12-{d:02d}T0000.json.gz" for d in range(5, 14)]
+    runs = [f"ifs025_run_2026-12-{d:02d}T0000.json.gz" for d in range(4, 14)]
     for n in runs:
         if n != "ifs025_run_2026-12-12T0000.json.gz":
             _add(inbox, n)
@@ -66,7 +66,7 @@ def main():
                "fetch_ts": "2026-12-06T09:00:00"})
     st = P.run(inbox, db)
     con = P.connect(db)
-    show(con, "1. First run: 8 forecast runs (12-12 missing), preliminary ERA5, one corrupt file", st)
+    show(con, "1. First run: 9 forecast runs (12-12 missing), preliminary ERA5, one corrupt file", st)
     print("  quarantined:", [tuple(r) for r in con.execute("SELECT file_name,error FROM bronze_file WHERE status='FAILED'")])
     fc = Q.latest_forecast(con, "TR", "temperature_2m_mean", "2026-12-14")
     print("  forecast for TR 14-Dec comes from run", fc["issue_ts"], "lead", fc["lead_days"])

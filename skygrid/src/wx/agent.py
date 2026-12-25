@@ -254,7 +254,7 @@ def respond(q: str, con=None) -> dict:
             pt = Q.point(con, lat, lon, var_key, ts, kind_pt, issue)
         except LookupError as e:
             return done([f"No data for that point/time: {e}.",
-                         "The loaded grid covers Goa, Tripura, Sikkim and the Maharashtra Konkan coast."])
+                         "The loaded grid covers all districts and the states of Goa, Tripura, Maharashtra and Sikkim."])
         rid = pt.get("region")
         name = regs.get(rid, {}).get("name") if rid else None
         src = pt["nodes"][0]["product"] if pt["nodes"] else "?"

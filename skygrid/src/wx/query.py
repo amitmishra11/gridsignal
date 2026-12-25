@@ -72,3 +72,64 @@ def point(con, lat, lon, variable, valid_ts, kind="actual", issue_ts=None):
         used.append({"node": (la, lo), "weight": round(w, 4), "product": rows[-1]["product"], "known_ts": rows[-1]["known_ts"]})
     return {"value": tot, "region": geo.locate(lat, lon), "variable": variable, "valid_ts": valid_ts,
             "unit": C.VARIABLES[variable][0], "nodes": used}
+
+
+def region_hourly(con, region, variable, day, as_of=None):
+    """Hourly regional values (UTC) for one IST civil day, with provenance and as-of replay.
+
+    Actual: per hour the highest product tier wins, then the latest known_ts (same rule as best_hourly).
+    Forecast: every run is kept; the default forecast for each hour comes from the latest-issued run
+    that covers that hour (not the latest-arrived one). as_of ignores rows known after that time."""
+    if region not in geo.regions():
+        raise KeyError(f"unknown region {region!r}")
+    if variable not in C.VARIABLES:
+        raise KeyError(f"unknown variable {variable!r}")
+    d = datetime.fromisoformat(day).date()
+    first = datetime(d.year, d.month, d.day) - timedelta(minutes=C.IST_OFFSET_MIN) + timedelta(minutes=30)
+    hours = [(first + timedelta(hours=i)).strftime("%Y-%m-%dT%H:%M") for i in range(24)]
+    aprods = [p for p, x in C.PRODUCTS.items() if x["kind"] == "actual"]
+    fprods = [p for p, x in C.PRODUCTS.items() if x["kind"] == "forecast"]
+    q = ("SELECT product, issue_ts, known_ts, valid_ts, value FROM silver_region_hourly "
+         "WHERE region_id=? AND variable=? AND valid_ts BETWEEN ? AND ? "
+         f"AND product IN ({','.join('?' * len(aprods + fprods))})")
+    args = [region, variable, hours[0], hours[-1], *aprods, *fprods]
+    if as_of:
+        q += " AND known_ts<=?"
+        args.append(as_of)
+    act, fc = {}, {}
+    for r in con.execute(q, args):
+        rank = (C.PRODUCTS[r["product"]]["tier"], r["known_ts"])
+        if r["product"] in aprods:
+            k = r["valid_ts"]
+            if k not in act or rank > act[k][0]:
+                act[k] = (rank, r["product"], r["known_ts"], r["value"])
+        else:
+            k = (r["issue_ts"], r["valid_ts"])
+            if k not in fc or rank > fc[k][0]:
+                fc[k] = (rank, r["product"], r["known_ts"], r["value"])
+    f_by_hour = {}
+    for (issue, ts), (_rk, _p, known, val) in fc.items():
+        late = datetime.fromisoformat(known) - datetime.fromisoformat(issue) > timedelta(hours=24)
+        f_by_hour.setdefault(ts, []).append((issue, known, val, late))
+    out_hours = []
+    for ts in hours:
+        a = act.get(ts)
+        cands = f_by_hour.get(ts, [])
+        f = max(cands) if cands else None
+        av = None if a is None else {"value": a[3], "product": a[1], "known_ts": a[2]}
+        fv = None if f is None else {
+            "value": f[2], "issue_ts": f[0], "known_ts": f[1],
+            "lead_hours": int((datetime.fromisoformat(ts) - datetime.fromisoformat(f[0])).total_seconds() // 3600),
+            "flag": "LATE_ARRIVAL" if f[3] else "OK"}
+        out_hours.append({"valid_ts": ts, "ist_time": (datetime.fromisoformat(ts) + timedelta(minutes=C.IST_OFFSET_MIN)).strftime("%H:%M"),
+                          "actual": av, "forecast": fv, "forecast_runs": len(cands)})
+    return {
+        "region": region, "variable": variable, "unit": C.VARIABLES[variable][0], "date": d.isoformat(),
+        "as_of": as_of, "hours": out_hours,
+        "n_hours_actual": sum(1 for h in out_hours if h["actual"]),
+        "n_hours_forecast": sum(1 for h in out_hours if h["forecast"]),
+        "n_runs": len({i for (i, _ts) in fc}),
+        "rule": "Hours are UTC for one IST civil day (00:30-23:30 IST). Actual: ERA5 final beats preliminary, "
+                "latest known wins within a tier. Forecast: every IFS run is kept; the default for each hour is the "
+                "latest-issued run covering that hour, not the latest-arrived one. as_of ignores rows known later.",
+    }

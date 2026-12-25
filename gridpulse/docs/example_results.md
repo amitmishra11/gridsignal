@@ -96,7 +96,8 @@
 
 **Read these results with the following limits in mind**
 - *Energy required* is **derived** (`energy_met + energy_shortage`); the source never publishes it directly.
-- States report a shortage of 0.0 MU on almost every day, so `shortfall_pct` is a **lower bound** on unmet demand
+- States report an energy shortage of 0.0 MU on **every** state-day in this window (35 of 35, checked against the XLS and
+  PDF source rows), so `shortfall_pct` is 0.0 and the derived `energy_required_mu` is a **lower bound** on unmet demand
   (load-shedding and distribution-level outages are not captured; figures are telemetered at the transmission level).
 - Values are SCADA/RLDC-reported with no audit trail; the PDF fallback is rounded to 0.1 MU.
 - Seven days, five states: patterns here are illustrations, not seasonal conclusions.

@@ -18,8 +18,9 @@ METRICS = [
     (r"\b(supplied|supply|met|energy\s+met)\b", "energy_met_mu", "energy supplied / met (MU)"),
 ]
 DEFAULT_METRIC = ("energy_required_mu", "energy required (MU)")
-STANDING = ("Energy required is derived (met + shortage). Reported shortage is near-zero for these states, so it is a lower bound "
-            "on unmet demand. Data are 7 days, 5 states, from Grid-India Daily PSP reports.")
+STANDING = ("Energy required is derived (met + shortage). Energy shortage is reported as 0.0 MU on every state-day in this "
+            "window, so energy required equals energy met and is a lower bound on true demand. "
+            "Data are 7 days, 5 states, from Grid-India Daily PSP reports.")
 FLAG_COLS = ("quality_flag", "quality_notes", "source_type")
 
 
@@ -127,7 +128,7 @@ def respond(q: str, con=None) -> dict:
             lines.append("No state-day in the loaded window reported an energy shortage above 0 MU. "
                          "Energy shortage is 0.0 MU on every selected row.")
             if top:
-                lines.append("Closest to a shortfall (highest reported shortage, still 0): "
+                lines.append("Example rows (all 0.0 MU): "
                              + ", ".join(f"{r['state_name']} {r['data_date']}" for r in top))
             used = top
     elif not usable:

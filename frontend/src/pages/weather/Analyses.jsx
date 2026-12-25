@@ -49,14 +49,16 @@ export default function Analyses({ meta }) {
   return (
     <div className="view">
       <Callout>
-        <b>Period {a.period.start} → {a.period.end}.</b> The six core analyses from Assignment 2, computed live from the gold
-        tables of the current warehouse. Every average is area-weighted over the region polygon; daily figures are IST days.
+        <b>Period {a.period.start} → {a.period.end} (IST days).</b> Averages and totals use the {a.period.full_days} full IST
+        days ({a.period.full_start} → {a.period.full_end}); the partial edge days are excluded (7 Dec has 19 valid hours,
+        14 Dec has 5 and lies outside the declared window). The six core analyses are computed live from the gold tables of
+        the current warehouse; every average is area-weighted over the region polygon.
       </Callout>
 
       <div className="kpis gap-top">
         <Kpi k="Hottest district (week mean)" v={hot ? <span style={{ fontSize: 19 }}>{hot.name}</span> : '—'} s={hot ? `${fmt(hot.mean, 2)} °C mean · ${hot.state} · max ${fmt(hot.max, 1)} °C on ${dateShort(hot.max_date)}` : ''} />
         <Kpi k="Coolest district (week mean)" v={cool ? <span style={{ fontSize: 19 }}>{cool.name}</span> : '—'} s={cool ? `${fmt(cool.mean, 2)} °C mean · ${cool.state} · min ${fmt(cool.min, 1)} °C on ${dateShort(cool.min_date)}` : ''} />
-        <Kpi k="Wettest district" v={wettest ? <span style={{ fontSize: 19 }}>{wettest.name}</span> : '—'} s={wettest ? `${fmt(wettest.total_mm, 1)} mm over the week · peak ${fmt(wettest.max_day_mm, 1)} mm on ${dateShort(wettest.max_date)}` : ''} />
+        <Kpi k="Wettest district" v={wettest ? <span style={{ fontSize: 19 }}>{wettest.name}</span> : '—'} s={wettest ? `${fmt(wettest.total_mm, 1)} mm over the full days · peak ${fmt(wettest.max_day_mm, 1)} mm on ${dateShort(wettest.max_date)}` : ''} />
         <Kpi k="Windiest state (100 m)" v={windiest ? <span style={{ fontSize: 19 }}>{windiest.state_name}</span> : '—'} s={windiest ? `${fmt(windiest.ws100_mean, 1)} km/h mean · max ${fmt(windiest.ws100_max, 1)} km/h` : ''} />
         <Kpi k="Sunniest state (GHI)" v={ghiBest ? <span style={{ fontSize: 19 }}>{ghiBest.state_name}</span> : '—'} s={ghiBest ? `${fmt(ghiBest.ghi_kwh_m2_day, 2)} kWh/m²/day · cloud ${fmt(ghiBest.mean_cloud_pct, 0)}%` : ''} />
       </div>
@@ -66,7 +68,7 @@ export default function Analyses({ meta }) {
           <div>
             <h3>1 · District-wise average temperature</h3>
             <p className="card-sub">
-              21 districts ranked by mean daily mean 2 m temperature over {distT[0]?.n_days ?? 0} days. Tag on the right shows the
+              {distT.length} districts ranked by mean daily mean 2 m temperature over {distT[0]?.n_days ?? 0} days. Tag on the right shows the
               peak day: hottest {hot ? `${hot.name} ${fmt(hot.max, 1)} °C (${dateShort(hot.max_date)})` : '—'}, coolest {cool ? `${fmt(cool.min, 1)} °C` : '—'}.
             </p>
           </div>
@@ -96,7 +98,7 @@ export default function Analyses({ meta }) {
           <div className="card-head">
             <div>
               <h3>2a · State temperature trend</h3>
-              <p className="card-sub">Daily mean 2 m temperature, area-weighted over each state, on IST days.</p>
+              <p className="card-sub">Daily mean 2 m temperature, area-weighted over each state, on the 7 declared IST days. 7 Dec has 19 valid hours (PARTIAL_DAY); the averages above use the full days only.</p>
             </div>
           </div>
           <ChartFrame height={280}>
@@ -182,7 +184,7 @@ export default function Analyses({ meta }) {
               cols={[
                 { label: 'District', k: 'name' },
                 { label: 'State', k: 'state' },
-                { label: 'Week total mm', k: 'total_mm', cls: 'num', fmt: (v) => fmt(v, 1) },
+                { label: 'Total mm (full days)', k: 'total_mm', cls: 'num', fmt: (v) => fmt(v, 1) },
                 { label: 'Wettest day mm', k: 'max_day_mm', cls: 'num', fmt: (v) => fmt(v, 1) },
                 { label: 'On', k: 'max_date', fmt: dateShort },
                 { label: 'Wet days (>0.1 mm)', k: 'wet_days', cls: 'num' },
@@ -198,7 +200,7 @@ export default function Analyses({ meta }) {
           <div className="card-head">
             <div>
               <h3>5 · Solar radiation (GHI) patterns</h3>
-              <p className="card-sub">Mean daily global horizontal irradiation = hourly mean × 24 / 1000, plus the peak hourly value and cloud cover.</p>
+              <p className="card-sub">Mean daily global horizontal irradiation = sum of hourly mean W/m² / 1000 over the full IST days, plus the peak hourly value and mean cloud cover.</p>
             </div>
           </div>
           <ChartFrame height={250}>
