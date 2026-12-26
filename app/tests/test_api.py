@@ -1,7 +1,7 @@
-"""API tests for the unified GridSignal app.
+"""API tests for the SkyGrid app.
 
-Both warehouses are read from the local build (the app builds a missing warehouse on first use).
-The slow demo endpoints (POST /api/*/demo) are not run here.
+The warehouse is read from the local build (the app builds a missing warehouse on first use).
+The slow demo endpoint (POST /api/weather/demo) is not run here.
 """
 import re
 
@@ -32,55 +32,21 @@ def test_overview(client):
     r = client.get("/api/overview")
     assert r.status_code == 200
     j = r.json()
-    assert j["power"]["gold_rows"] == 35
+    assert j["brand"] == "SkyGrid"
     assert j["weather"]["regions"] == 54
     assert j["weather"]["forecast_runs"] == 10
+    assert j["weather"]["actual_rows"] == 4158
 
 
-# --------------------------------------------------------------------------- GridPulse
-def test_power_meta_daily_and_lineage(client):
-    meta = client.get("/api/power/meta").json()
-    assert len(meta["states"]) == 5
-    assert len(meta["dates"]) == 7
-    assert meta["counts"]["gold_rows"] == 35
-
-    daily = client.get("/api/power/daily").json()
-    assert isinstance(daily, list) and len(daily) == 35
-
-    assert client.get("/api/power/lineage").status_code == 422
-    lin = client.get("/api/power/lineage", params={"state": "MH", "date": "2025-11-18"})
-    assert lin.status_code == 200
-    assert lin.json()["gold"]["energy_met_mu"] == pytest.approx(524.7)
-
-
-def test_power_summary_changes_runs_sources(client):
-    assert client.get("/api/power/summary").status_code == 200
-    ch = client.get("/api/power/changes").json()
-    assert ch["counts"].get("INSERT", 0) >= 35
-    runs = client.get("/api/power/runs").json()
-    assert runs["fingerprint"]
-    src = client.get("/api/power/sources").json()
-    assert len(src["files"]) == 14
-
-
-def test_power_ask_has_rows_flags_and_caveat(client):
-    r = client.get("/api/power/ask", params={"q": "What was the energy required in Goa on 21 Nov 2025?"})
-    assert r.status_code == 200
-    j = r.json()
-    assert "Goa 2025-11-21" in j["answer"]
-    assert "Caveat" in j["answer"]
-    assert j["rows"], "agent must return the rows it used"
-    assert any("LATE_ARRIVAL" in str(f.get("flag")) for f in j["flags"])
-
-
-# --------------------------------------------------------------------------- SkyGrid
 def test_weather_meta_counts(client):
     meta = client.get("/api/weather/meta").json()
     c = meta["counts"]
     assert c["regions"] == 54 and c["states"] == 4 and c["districts"] == 50
     assert c["runs"] == 10 and c["metrics"] == 11 and c["variables"] == 7
-    assert c["actual_rows"] == 4752 and c["forecast_rows"] == 29700
+    assert c["actual_rows"] == 4158 and c["forecast_rows"] == 29700
     assert meta["dates"]["lo"] == "2026-12-07" and meta["dates"]["hi"] == "2026-12-13"
+    assert meta["dates"]["data_lo"] == "2026-12-07" and meta["dates"]["data_hi"] == "2026-12-13"
+    assert meta["dates"]["partial_days"] == []
 
 
 def test_weather_series_and_as_of_replay(client):
@@ -185,9 +151,11 @@ def test_weather_hourly(client):
     assert first["forecast"]["issue_ts"] == "2026-12-10T00:00:00"
     assert first["forecast"]["lead_hours"] == 7
     assert first["forecast_runs"] >= 3
-    # early partial day: only 19 valid hours
+    # exact IST boundary: 7 Dec has all 24 valid hours (first UTC hour is 6 Dec 19:00)
     part = client.get("/api/weather/hourly", params={"region": "MH", "variable": "temperature_2m", "date": "2026-12-07"}).json()
-    assert part["n_hours_actual"] == 19
+    assert part["n_hours_actual"] == 24
+    assert part["hours"][0]["valid_ts"] == "2026-12-06T19:00"
+    assert part["hours"][-1]["valid_ts"] == "2026-12-07T18:00"
     # as-of replay: before the 10 Dec run was known, an older run is the default
     old = client.get("/api/weather/hourly", params={"region": "MH", "variable": "temperature_2m", "date": "2026-12-10",
                                                      "as_of": "2026-12-10T06:00:00"}).json()

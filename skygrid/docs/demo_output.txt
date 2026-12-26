@@ -1,45 +1,43 @@
+NOTE: synthetic test fixture - no real preliminary ERA5 publication is processed.
 
-=== 1. First run: 9 forecast runs (12-12 missing), preliminary ERA5, one corrupt file ===
-{'files_seen': 11, 'files_new': 10, 'files_skipped': 0, 'files_failed': 1, 'actual_inserted': 4752, 'actual_updated': 0, 'forecast_inserted': 26730, 'forecast_updated': 0, 'fingerprint': '0cff6c04c0bdd181'}
-  TR mean temp ('2026-12-07', 21.16717755650445, 'ERA5_PRELIM', 'PRELIMINARY|PARTIAL_DAY', 1)
+=== 1. First run: 9 forecast runs (12-12 missing), SYNTHETIC preliminary ERA5 fixture, one corrupt file ===
+{'files_seen': 11, 'files_new': 10, 'files_skipped': 0, 'files_failed': 1, 'actual_inserted': 4158, 'actual_updated': 0, 'forecast_inserted': 26730, 'forecast_updated': 0, 'fingerprint': '0517e6743d32464e'}
+  TR mean temp ('2026-12-07', 20.10731623318647, 'ERA5_PRELIM', 'PRELIMINARY', 1)
   TR mean temp ('2026-12-08', 20.83082077955256, 'ERA5_PRELIM', 'PRELIMINARY', 1)
   TR mean temp ('2026-12-09', 20.330391287455694, 'ERA5_PRELIM', 'PRELIMINARY', 1)
   TR mean temp ('2026-12-10', 19.56288790975881, 'ERA5_PRELIM', 'PRELIMINARY', 1)
   TR mean temp ('2026-12-11', 19.385515093988545, 'ERA5_PRELIM', 'PRELIMINARY', 1)
   TR mean temp ('2026-12-12', 19.79241771784436, 'ERA5_PRELIM', 'PRELIMINARY', 1)
   TR mean temp ('2026-12-13', 20.004963382460648, 'ERA5_PRELIM', 'PRELIMINARY', 1)
-  TR mean temp ('2026-12-14', 18.012218656475167, 'ERA5_PRELIM', 'PRELIMINARY|PARTIAL_DAY', 1)
   quarantined: [('ifs025_run_2026-12-06T0000.CORRUPT.json.gz', "cannot read payload: Not a gzipped file (b'no')")]
   forecast for TR 14-Dec comes from run 2026-12-13T00:00:00 lead 1
 
 === 2. Rerun with identical input (idempotency) ===
-{'files_seen': 11, 'files_new': 0, 'files_skipped': 10, 'files_failed': 1, 'actual_inserted': 0, 'actual_updated': 0, 'forecast_inserted': 0, 'forecast_updated': 0, 'fingerprint': '0cff6c04c0bdd181'}
-  TR mean temp ('2026-12-07', 21.16717755650445, 'ERA5_PRELIM', 'PRELIMINARY|PARTIAL_DAY', 1)
+{'files_seen': 11, 'files_new': 0, 'files_skipped': 10, 'files_failed': 1, 'actual_inserted': 0, 'actual_updated': 0, 'forecast_inserted': 0, 'forecast_updated': 0, 'fingerprint': '0517e6743d32464e'}
+  TR mean temp ('2026-12-07', 20.10731623318647, 'ERA5_PRELIM', 'PRELIMINARY', 1)
   TR mean temp ('2026-12-08', 20.83082077955256, 'ERA5_PRELIM', 'PRELIMINARY', 1)
   TR mean temp ('2026-12-09', 20.330391287455694, 'ERA5_PRELIM', 'PRELIMINARY', 1)
   TR mean temp ('2026-12-10', 19.56288790975881, 'ERA5_PRELIM', 'PRELIMINARY', 1)
   TR mean temp ('2026-12-11', 19.385515093988545, 'ERA5_PRELIM', 'PRELIMINARY', 1)
   TR mean temp ('2026-12-12', 19.79241771784436, 'ERA5_PRELIM', 'PRELIMINARY', 1)
   TR mean temp ('2026-12-13', 20.004963382460648, 'ERA5_PRELIM', 'PRELIMINARY', 1)
-  TR mean temp ('2026-12-14', 18.012218656475167, 'ERA5_PRELIM', 'PRELIMINARY|PARTIAL_DAY', 1)
   duplicate gold keys: 0
 
 === 3. Late forecast run (issued 12-12, delivered after 12-13 run) ===
-{'files_seen': 12, 'files_new': 1, 'files_skipped': 10, 'files_failed': 1, 'actual_inserted': 0, 'actual_updated': 0, 'forecast_inserted': 2970, 'forecast_updated': 0, 'fingerprint': 'c8bb85606d32e0df'}
+{'files_seen': 12, 'files_new': 1, 'files_skipped': 10, 'files_failed': 1, 'actual_inserted': 0, 'actual_updated': 0, 'forecast_inserted': 2970, 'forecast_updated': 0, 'fingerprint': '4c1e9683d83f28d4'}
   latest-issued forecast for TR 14-Dec still from run 2026-12-13T00:00:00 (not the last-arrived run)
   12-12 run stored: 2970 gold rows, 2970 flagged LATE_ARRIVAL; 12-12 now counted in verification
   as-of 2026-12-12T12:00 the best known forecast was from run 2026-12-11T00:00:00
 
-=== 4. Correction: final ERA5 (known 12-19) replaces the preliminary values ===
-{'files_seen': 13, 'files_new': 1, 'files_skipped': 11, 'files_failed': 1, 'actual_inserted': 0, 'actual_updated': 4752, 'forecast_inserted': 0, 'forecast_updated': 0, 'fingerprint': '4efca7ee6088f62f'}
-  TR mean temp ('2026-12-07', 20.367177556504444, 'ERA5_FINAL', 'PARTIAL_DAY|REVISED', 2)
+=== 4. Correction test: final ERA5 (known 12-19) replaces the SYNTHETIC preliminary fixture ===
+{'files_seen': 13, 'files_new': 1, 'files_skipped': 11, 'files_failed': 1, 'actual_inserted': 0, 'actual_updated': 4158, 'forecast_inserted': 0, 'forecast_updated': 0, 'fingerprint': '742bedb39536e12f'}
+  TR mean temp ('2026-12-07', 19.30731623318647, 'ERA5_FINAL', 'REVISED', 2)
   TR mean temp ('2026-12-08', 20.03082077955256, 'ERA5_FINAL', 'REVISED', 2)
   TR mean temp ('2026-12-09', 19.530391287455696, 'ERA5_FINAL', 'REVISED', 2)
   TR mean temp ('2026-12-10', 18.762887909758806, 'ERA5_FINAL', 'REVISED', 2)
   TR mean temp ('2026-12-11', 18.585515093988544, 'ERA5_FINAL', 'REVISED', 2)
   TR mean temp ('2026-12-12', 18.992417717844358, 'ERA5_FINAL', 'REVISED', 2)
   TR mean temp ('2026-12-13', 19.20496338246065, 'ERA5_FINAL', 'REVISED', 2)
-  TR mean temp ('2026-12-14', 17.212218656475166, 'ERA5_FINAL', 'PARTIAL_DAY|REVISED', 2)
   change log (TR, 10-Dec; value-changing):
     TR|2026-12-10|temperature_2m_mean: 19.563 -> 18.763  [ERA5_PRELIM->ERA5_FINAL; flag PRELIMINARY->REVISED]
     TR|2026-12-10|temperature_2m_min: 14.258 -> 13.458  [ERA5_PRELIM->ERA5_FINAL; flag PRELIMINARY->REVISED]
@@ -48,26 +46,25 @@
   as-of 2026-12-15 the value was: 19.56288790975881 | now: 18.762887909758806
 
 === 5. Rerun after correction (idempotent) ===
-{'files_seen': 13, 'files_new': 0, 'files_skipped': 12, 'files_failed': 1, 'actual_inserted': 0, 'actual_updated': 0, 'forecast_inserted': 0, 'forecast_updated': 0, 'fingerprint': '4efca7ee6088f62f'}
-  TR mean temp ('2026-12-07', 20.367177556504444, 'ERA5_FINAL', 'PARTIAL_DAY|REVISED', 2)
+{'files_seen': 13, 'files_new': 0, 'files_skipped': 12, 'files_failed': 1, 'actual_inserted': 0, 'actual_updated': 0, 'forecast_inserted': 0, 'forecast_updated': 0, 'fingerprint': '742bedb39536e12f'}
+  TR mean temp ('2026-12-07', 19.30731623318647, 'ERA5_FINAL', 'REVISED', 2)
   TR mean temp ('2026-12-08', 20.03082077955256, 'ERA5_FINAL', 'REVISED', 2)
   TR mean temp ('2026-12-09', 19.530391287455696, 'ERA5_FINAL', 'REVISED', 2)
   TR mean temp ('2026-12-10', 18.762887909758806, 'ERA5_FINAL', 'REVISED', 2)
   TR mean temp ('2026-12-11', 18.585515093988544, 'ERA5_FINAL', 'REVISED', 2)
   TR mean temp ('2026-12-12', 18.992417717844358, 'ERA5_FINAL', 'REVISED', 2)
   TR mean temp ('2026-12-13', 19.20496338246065, 'ERA5_FINAL', 'REVISED', 2)
-  TR mean temp ('2026-12-14', 17.212218656475166, 'ERA5_FINAL', 'PARTIAL_DAY|REVISED', 2)
 
 === Forecast skill (mean temp), after all events ===
-  GA lead 1d n=6 bias -0.39 MAE 0.39 RMSE 0.39
-  GA lead 2d n=6 bias -0.37 MAE 0.37 RMSE 0.43
-  GA lead 3d n=6 bias -0.35 MAE 0.43 RMSE 0.48
-  MH lead 1d n=6 bias -0.30 MAE 0.30 RMSE 0.32
-  MH lead 2d n=6 bias -0.25 MAE 0.25 RMSE 0.29
-  MH lead 3d n=6 bias -0.23 MAE 0.23 RMSE 0.24
-  SK lead 1d n=6 bias -1.97 MAE 1.97 RMSE 2.00
-  SK lead 2d n=6 bias -1.87 MAE 1.87 RMSE 1.92
-  SK lead 3d n=6 bias -1.64 MAE 1.64 RMSE 1.68
-  TR lead 1d n=6 bias -0.08 MAE 0.39 RMSE 0.45
-  TR lead 2d n=6 bias -0.09 MAE 0.35 RMSE 0.46
-  TR lead 3d n=6 bias +0.08 MAE 0.36 RMSE 0.44
+  GA lead 1d n=7 bias -0.36 MAE 0.36 RMSE 0.37
+  GA lead 2d n=7 bias -0.30 MAE 0.32 RMSE 0.40
+  GA lead 3d n=7 bias -0.28 MAE 0.39 RMSE 0.45
+  MH lead 1d n=7 bias -0.31 MAE 0.31 RMSE 0.33
+  MH lead 2d n=7 bias -0.23 MAE 0.23 RMSE 0.27
+  MH lead 3d n=7 bias -0.20 MAE 0.20 RMSE 0.22
+  SK lead 1d n=7 bias -1.98 MAE 1.98 RMSE 2.01
+  SK lead 2d n=7 bias -1.85 MAE 1.85 RMSE 1.89
+  SK lead 3d n=7 bias -1.62 MAE 1.62 RMSE 1.65
+  TR lead 1d n=7 bias -0.08 MAE 0.34 RMSE 0.42
+  TR lead 2d n=7 bias -0.09 MAE 0.31 RMSE 0.43
+  TR lead 3d n=7 bias +0.06 MAE 0.32 RMSE 0.41

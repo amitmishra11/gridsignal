@@ -50,9 +50,11 @@ export default function Analyses({ meta }) {
     <div className="view">
       <Callout>
         <b>Period {a.period.start} → {a.period.end} (IST days).</b> Averages and totals use the {a.period.full_days} full IST
-        days ({a.period.full_start} → {a.period.full_end}); the partial edge days are excluded (7 Dec has 19 valid hours,
-        14 Dec has 5 and lies outside the declared window). The six core analyses are computed live from the gold tables of
-        the current warehouse; every average is area-weighted over the region polygon.
+        days ({a.period.full_start} → {a.period.full_end}). {a.period.partial_days.length
+          ? `Partial edge days (${a.period.partial_days.join(', ')}) are excluded.`
+          : 'The ERA5 acquisition window is trimmed to exact IST day boundaries, so every declared day has 24 valid hours.'}{' '}
+        The six core analyses are computed live from the gold tables of the current warehouse; every average is area-weighted
+        over the region polygon.
       </Callout>
 
       <div className="kpis gap-top">
@@ -98,7 +100,7 @@ export default function Analyses({ meta }) {
           <div className="card-head">
             <div>
               <h3>2a · State temperature trend</h3>
-              <p className="card-sub">Daily mean 2 m temperature, area-weighted over each state, on the 7 declared IST days. 7 Dec has 19 valid hours (PARTIAL_DAY); the averages above use the full days only.</p>
+              <p className="card-sub">Daily mean 2 m temperature, area-weighted over each state, on the {a.period.full_days} declared IST days, each with 24 valid hours.</p>
             </div>
           </div>
           <ChartFrame height={280}>

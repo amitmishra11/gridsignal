@@ -173,7 +173,7 @@ export function StepCard({ step, children }) {
 }
 
 /** Rule-based Q&A chat panel. renderRows(res) returns the "rows used" block for a response. */
-export function Chat({ endpoint, suggestions = [], intro, renderRows, who = 'GridSignal agent · rule-based' }) {
+export function Chat({ endpoint, suggestions = [], intro, renderRows, who = 'SkyGrid agent · rule-based' }) {
   const [msgs, setMsgs] = useState([{ who: 'bot', intro: true, text: intro }]);
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);

@@ -161,7 +161,7 @@ export default function Explore({ meta }) {
         <div className="mt">
           <Callout>
             <b>{regionLabel}</b> · {info.label} · {start} → {end}. Hourly values are UTC; daily figures are IST civil days.
-            The first and last edge days of the UTC-bounded request are PARTIAL_DAY.
+            The ERA5 acquisition window is trimmed to exact IST day boundaries, so all seven declared actual days have 24 valid hours; forecast runs still produce PARTIAL_DAY edge dates.
           </Callout>
         </div>
       </div>

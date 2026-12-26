@@ -20,6 +20,7 @@ function SourceCard({ title, s, tag }) {
           ['Used for', s.used_for],
           ['Licence', s.licence],
           ['Version', s.version],
+          ...(s.snapshot_choice ? [['Snapshot choice', s.snapshot_choice]] : []),
           ['Units', s.units],
           ['Status', s.status],
           ['Gaps', s.gaps],
@@ -42,7 +43,7 @@ export default function Sources({ meta }) {
         <b>Source selection.</b> Open-Meteo serves ECMWF ERA5 (reanalysis, &ldquo;what happened&rdquo;) and ECMWF IFS 0.25°
         forecast runs (&ldquo;what did we expect&rdquo;), both as raw JSON on a 0.25° grid. The provider is an
         intermediary: its harmonised units and field names are the contract, raw responses are archived, and a second
-        provider (NOAA GFS) is bundled for an independent comparison. Boundaries come from geoBoundaries gbOpen (ADM1: CC BY 2.5 IN; ADM2: ODbL 1.0); the boundary version, year and licence are shown on the card.
+        provider (NOAA GFS) is bundled for an independent comparison. Boundaries come from geoBoundaries gbOpen (ADM1: CC BY 2.5 IN; ADM1 2011 + ADM2 2021). We retain the 2021 ADM2 snapshot on purpose so all four states use one consistent release; it lists 4 Sikkim districts (no Pakyong or Soreng). The boundary version, year and licence are shown on the card.
       </Callout>
 
       <div className="g2 gap-top">

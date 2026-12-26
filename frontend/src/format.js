@@ -45,14 +45,6 @@ export const flagClass = (f) => {
 
 export const PALETTE = ['var(--a)', 'var(--b)', 'var(--c)', 'var(--e)', 'var(--d)', '#f59e0b'];
 
-export const POWER_LABELS = {
-  energy_met_mu: 'Energy met (MU)',
-  energy_required_mu: 'Energy required (MU)',
-  energy_shortage_mu: 'Energy shortage (MU)',
-  max_demand_met_mw: 'Max demand met (MW)',
-};
-
-export const srcLabel = (s) => String(s || '—').replace('GRIDINDIA_PSP_', '');
 export const titleCase = (s) => String(s || '').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 export const pct = (v, d = 1) => (v == null || !isFinite(v) ? '—' : `${Number(v).toFixed(d)}%`);
 

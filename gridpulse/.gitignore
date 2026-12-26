@@ -1,6 +1,0 @@
-warehouse/
-vendor/
-data/incoming/
-__pycache__/
-*.pyc
-.pytest_cache/

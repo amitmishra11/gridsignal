@@ -1,4 +1,4 @@
-"""GridSignal API + web app.
+"""SkyGrid API + web app.
 
 Run: python -m app   (or: uvicorn app.main:app --port 8000)  ->  http://127.0.0.1:8000
 Docs: /docs
@@ -12,7 +12,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import WEB, demo_runner, power, weather
+from . import WEB, demo_runner, weather
 
 # Windows registries sometimes map .js to text/plain, which breaks ES module loading.
 import mimetypes
@@ -23,22 +23,20 @@ for _ext, _type in ((".js", "text/javascript"), (".mjs", "text/javascript"), (".
     mimetypes.add_type(_type, _ext)
 
 DESCRIPTION = (
-    "One API for two reliable data products. **GridPulse**: state-level electricity required, supplied and "
-    "shortfall from Grid-India daily PSP reports. **SkyGrid**: hourly weather for districts, states and any "
-    "point from ERA5 reanalysis and ECMWF IFS forecast runs. Both keep bronze, silver and gold layers, preserve "
-    "every source version, and expose quality flags, lineage, as-of replay and a rule-based Q&A agent."
+    "SkyGrid turns ERA5 reanalysis and ECMWF IFS forecast runs into hourly weather for districts, "
+    "states and any point. It keeps bronze, silver and gold layers, preserves every source version, "
+    "and exposes quality flags, lineage, as-of replay and a rule-based Q&A agent."
 )
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Build the warehouses from bundled samples on the first run (a few seconds; warmed once).
-    await asyncio.to_thread(power.ensure)
+    # Build the warehouse from bundled samples on the first run (about 2-4 minutes; warmed once).
     await asyncio.to_thread(weather.ensure)
     yield
 
 
-app = FastAPI(title="GridSignal API", version="2.0.0", description=DESCRIPTION, lifespan=lifespan)
+app = FastAPI(title="SkyGrid API", version="2.0.0", description=DESCRIPTION, lifespan=lifespan)
 
 
 def _bad(e: Exception):
@@ -51,32 +49,17 @@ def _not_found(e: Exception):
 
 @app.get("/api/health", tags=["meta"])
 def health():
-    return {"status": "ok", "power_db": power.C.DB_PATH.exists(), "weather_db": weather.C.DB_PATH.exists()}
+    return {"status": "ok", "weather_db": weather.C.DB_PATH.exists()}
 
 
 @app.get("/api/overview", tags=["meta"])
 def overview():
-    p = power.meta()
     w = weather.meta()
-    ps = power.summary()
     ver = weather.verification("temperature_2m_mean")
     lead1 = next((r for r in ver["by_lead"] if r["lead_days"] == 1), None)
     return {
-        "brand": "GridSignal",
-        "tagline": "Two reliable data products for the electricity grid.",
-        "power": {
-            "name": "GridPulse", "kind": "Power", "title": p["title"],
-            "states": [s["state_name"] for s in p["states"]],
-            "window": {"start": p["window_start"], "end": p["window_end"], "days": len(p["dates"])},
-            "gold_rows": p["counts"]["gold_rows"], "expected_rows": p["counts"]["expected_rows"],
-            "files": p["counts"]["files"], "quarantined": p["counts"]["files_failed"],
-            "total_energy_met_mu": round(sum(s["energy_met_mu"] or 0 for s in ps), 2),
-            "total_energy_required_mu": round(sum(s["energy_required_mu"] or 0 for s in ps), 2),
-            "total_shortage_mu": round(sum(s["energy_shortage_mu"] or 0 for s in ps), 2),
-            "peak_demand_mw": max((s["peak_demand_mw"] or 0) for s in ps) if ps else None,
-            "fingerprint": p["fingerprint"], "last_run": p["last_run"],
-            "sources": "Grid-India daily PSP reports (XLS primary, PDF fallback)",
-        },
+        "brand": "SkyGrid",
+        "tagline": "Hourly weather for districts, states and any point.",
         "weather": {
             "name": "SkyGrid", "kind": "Weather", "title": w["title"],
             "states": [s["name"] for s in w["states"]], "regions": w["counts"]["regions"],
@@ -92,69 +75,6 @@ def overview():
     }
 
 
-# ------------------------------------------------------------------------------- power
-@app.get("/api/power/meta", tags=["GridPulse"])
-def power_meta():
-    return power.meta()
-
-
-@app.get("/api/power/daily", tags=["GridPulse"])
-def power_daily(state: str | None = None):
-    return power.daily(state)
-
-
-@app.get("/api/power/summary", tags=["GridPulse"])
-def power_summary():
-    return power.summary()
-
-
-@app.get("/api/power/analytics", tags=["GridPulse"])
-def power_analytics():
-    return power.analytics()
-
-
-@app.get("/api/power/lineage", tags=["GridPulse"])
-def power_lineage(state: str, date: str):
-    try:
-        return power.lineage(state, date)
-    except ValueError:
-        raise HTTPException(400, "date must be YYYY-MM-DD")
-
-
-@app.get("/api/power/quality", tags=["GridPulse"])
-def power_quality():
-    return power.quality()
-
-
-@app.get("/api/power/changes", tags=["GridPulse"])
-def power_changes(limit: int = 200):
-    return power.changes(limit)
-
-
-@app.get("/api/power/runs", tags=["GridPulse"])
-def power_runs():
-    return power.runs()
-
-
-@app.get("/api/power/sources", tags=["GridPulse"])
-def power_sources():
-    return power.sources()
-
-
-@app.get("/api/power/ask", tags=["GridPulse"])
-def power_ask(q: str = Query(..., min_length=1)):
-    return power.ask(q)
-
-
-@app.post("/api/power/demo", tags=["GridPulse"])
-def power_demo():
-    try:
-        return demo_runner.run_power_demo()
-    except RuntimeError as e:
-        raise HTTPException(409, str(e))
-
-
-# ----------------------------------------------------------------------------- weather
 @app.get("/api/weather/meta", tags=["SkyGrid"])
 def weather_meta():
     return weather.meta()

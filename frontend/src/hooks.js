@@ -21,8 +21,9 @@ export function useLoad(fn, deps = []) {
 function parseHash() {
   const raw = (window.location.hash || '#/overview').replace(/^#\/?/, '');
   const [view, tab] = raw.split('/');
-  const ok = ['overview', 'power', 'weather'].includes(view);
-  return { view: ok ? view : 'overview', tab: tab || '' };
+  if (view === 'weather') return { view: 'weather', tab: tab || '' };
+  if (view === 'overview' || view === '') return { view: 'overview', tab: '' };
+  return { view: 'overview', tab: '' };
 }
 
 export function useHashRoute() {

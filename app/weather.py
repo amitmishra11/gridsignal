@@ -1,11 +1,11 @@
 """Read-side service for SkyGrid: series with as-of replay, forecast vintages, verification,
-point queries, map values, the six analyses, provenance and Q&A."""
+point queries, map values, the analyses, provenance and Q&A."""
 from __future__ import annotations
 
 import json
 from datetime import date, datetime, timedelta
 
-from . import ROOT  # noqa: F401  (sets sys.path for psp / wx)
+from . import ROOT  # noqa: F401  (sets sys.path for wx)
 from wx import agent as A, config as C, geo, pipeline as P, query as Q
 
 PRODUCT = "SkyGrid"
@@ -28,11 +28,11 @@ SOURCES = {
         "publisher": "ECMWF / Copernicus Climate Change Service, via the Open-Meteo archive API",
         "report": "Reanalysis of historical weather; 'what happened'.",
         "url": "https://archive-api.open-meteo.com/v1/archive?models=era5",
-        "used_for": "Observed/actual hourly weather for every region and grid node (7 days, 2026-12-07..13).",
-        "status": "Final ERA5 (tier 2). A preliminary snapshot (ERA5_PRELIM, tier 1) is supported and demonstrated in the reliability demo; final always replaces preliminary.",
+        "used_for": "Observed/actual hourly weather for every region and grid node (7 full IST days, 2026-12-07..13). Acquisition requests 2026-12-06..13 UTC and trims to 2026-12-06 19:00..2026-12-13 18:00 UTC, so every IST day has 24 valid hours.",
+        "status": "Final ERA5 (tier 2). A synthetic preliminary snapshot (ERA5_PRELIM, tier 1) is used only in the reliability demo as a correction test fixture; it is not a captured preliminary ERA5 publication. Final always replaces preliminary.",
         "units": "degC (temperature, dewpoint), km/h (wind speed), mm (precipitation, accumulated over the preceding hour), W/m2 (shortwave radiation, mean over the preceding hour), % (cloud cover).",
         "gaps": "A reanalysis is not station data: it is smoother and underestimates local extremes, especially convective rain in hilly terrain. ERA5 is published with a latency of about 5 days.",
-        "automation": "`python -m wx acquire --era5 2026-12-07 2026-12-13`; raw responses are archived with request URL, model and fetch time in bronze.",
+        "automation": "`python -m wx acquire --era5 2026-12-07 2026-12-13` (IST dates; the UTC request is 6-13 Dec and is trimmed to 6 Dec 19:00-13 Dec 18:00 UTC); raw responses are archived with request URL, model and fetch time in bronze.",
     },
     "forecast": {
         "name": "ECMWF IFS 0.25 deg forecast runs (00 UTC)",
@@ -52,8 +52,9 @@ SOURCES = {
         "url": "https://www.geoboundaries.org/",
         "licence": "ADM1: Creative Commons Attribution 2.5 India (CC BY 2.5 IN); ADM2: Open Data Commons Open Database License 1.0 (ODbL 1.0)",
         "version": "gbOpen IND ADM1 (boundary ID IND-ADM1-93758946, year represented 2011) + ADM2 (boundary ID IND-ADM2-76128533, year represented 2021), retrieved 2026-12-23; full metadata is stored in data/boundaries/regions.geojson (top-level 'metadata'). The ADM2 release lists 4 Sikkim districts; the 2 created in 2021 (Pakyong, Soreng) are not in it.",
+        "snapshot_choice": "We retain this 2021 ADM2 snapshot deliberately. All four states use one consistent geoBoundaries release, with the boundary version recorded in the data contract. The 4 Sikkim districts are the districts in that release; adding Pakyong and Soreng would require a newer ADM2 snapshot and a versioned rebuild for all states.",
         "used_for": "Area weights (cell intersect region x cos(lat)), coastline handling (only land inside the polygon counts) and point-in-region lookup.",
-        "gaps": "Boundaries change over time; districts smaller than a 0.25 deg cell share values (Mumbai fits in 2 cells). Districts are assigned to a state by a representative point in the ADM1 polygon. Sikkim's 2021 boundary snapshot predates 2 new districts.",
+        "gaps": "Boundaries change over time; districts smaller than a 0.25 deg cell share values (Mumbai fits in 2 cells). Districts are assigned to a state by a representative point in the ADM1 polygon. The retained 2021 ADM2 snapshot has 4 Sikkim districts and does not list Pakyong or Soreng.",
         "automation": "Downloaded once and bundled; refresh requires a new snapshot and a rebuild (boundary version is part of the data contract).",
     },
     "second_provider": {
@@ -77,9 +78,9 @@ SOURCES = {
         {"variable": "Solar radiation (GHI)", "source_field": "shortwave_radiation (W/m2, preceding-hour mean)", "canonical_unit": "W/m2", "daily": "mean; kWh/m2 from the hourly sum / 1000"},
     ],
     "notes": [
-        "Sample known_ts values are nominal (forecast runs: issue + 7 h; final ERA5: 2026-12-19) because the sample files were fetched after the fact (2026-12-23/24); the real fetch time is kept in fetch_ts. Live acquisition uses the true fetch time.",
-        "The preliminary ERA5 snapshot used in the reliability demo is synthetic (final values +0.8 degC, rain x1.3, wind x1.05) and clearly labelled; no real preliminary capture exists.",
-        "Hourly values are stored in UTC; daily metrics are IST civil days, so the first and last day of a UTC-bounded request are PARTIAL_DAY and excluded from verification.",
+        "Sample known_ts values are nominal (forecast runs: issue + 7 h; final ERA5: 2026-12-19) because the sample files were fetched after the fact (forecast runs 2026-12-23; ERA5 2026-12-26); the real fetch time is kept in fetch_ts. Live acquisition uses the true fetch time.",
+        "The preliminary ERA5 snapshot used in the reliability demo is a reproducible synthetic test fixture (final values +0.8 degC, rain x1.3, wind x1.05). It is not evidence of processing an actual preliminary-to-final ERA5 publication; no real preliminary capture exists.",
+        "Hourly values are stored in UTC; daily metrics are IST civil days. Acquisition trims the ERA5 request to 2026-12-06 19:00..2026-12-13 18:00 UTC, so all seven declared IST days (7-13 Dec) have 24 valid hours and there are no PARTIAL_DAY actual rows. Forecast runs still have PARTIAL_DAY edge dates.",
         "Area weighting uses polygon intersection x cos(latitude) (planar, not geodesic); a coastal cell contributes in proportion to the land share inside the polygon.",
         "Hours need at least 90% of the region's weight to be valid, otherwise the hour is dropped. Points outside the loaded grid raise an error instead of extrapolating.",
     ],
@@ -130,7 +131,7 @@ def meta():
         regions = _regions_meta()
         data_lo, data_hi, data_days = con.execute(
             "SELECT MIN(date), MAX(date), COUNT(DISTINCT date) FROM gold_actual_daily").fetchone()
-        # Declared analysis window comes from the archived ERA5 request; the IST conversion adds partial edge days.
+        # Declared analysis window comes from the archived ERA5 request (IST dates); full days are those with 24 h.
         win = {"start": data_lo, "end": data_hi}
         mf = C.SAMPLES_DIR / "manifest.jsonl"
         if mf.exists():
@@ -475,7 +476,7 @@ def analytics():
     try:
         lo, hi = con.execute("SELECT MIN(date), MAX(date) FROM gold_actual_daily").fetchone()
         # Declared ERA5 window comes from the archived request; all statistics use full IST days
-        # inside it (partial edge days are excluded, matching the verification rule).
+        # inside it (partial rows are excluded if present, matching the verification rule).
         win = {"start": lo, "end": hi}
         mf = C.SAMPLES_DIR / "manifest.jsonl"
         if mf.exists():
@@ -638,8 +639,8 @@ def analytics():
             "gfs": gfs,
             "example_point": example_point,
             "definitions": [
-                {"name": "district temperature", "how": "Mean of daily mean 2 m temperature over the full IST days in the declared window (8-13 Dec 2026), per district polygon (area-weighted)."},
-                {"name": "state temperature trend", "how": "Daily mean 2 m temperature on the 7 declared IST days, area-weighted per state; 7 Dec has 19 valid hours (PARTIAL_DAY)."},
+                {"name": "district temperature", "how": "Mean of daily mean 2 m temperature over all seven full IST days in the declared window (7-13 Dec 2026), per district polygon (area-weighted)."},
+                {"name": "state temperature trend", "how": "Daily mean 2 m temperature on all 7 declared IST days, area-weighted per state; each day has 24 valid hours."},
                 {"name": "diurnal trend", "how": "Mean 2 m temperature by IST hour of day from ERA5_FINAL hourly regional means over the full IST days."},
                 {"name": "forecast vs reanalysis error", "how": "Forecast minus ERA5 by lead day; bias, MAE, RMSE; PARTIAL_DAY rows excluded."},
                 {"name": "wind comparison", "how": "Mean of daily means (10 m, 100 m) and highest daily maximum over the full IST days, per state."},

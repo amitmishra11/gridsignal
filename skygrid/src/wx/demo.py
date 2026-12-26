@@ -27,8 +27,9 @@ def _add(inbox, name, meta=None, src=None, payload=None):
 
 
 def make_prelim(dest):
-    """Synthetic preliminary ERA5 snapshot (what an ERA5T-style first release could look like):
-    final values perturbed (+0.8 C, rain x1.3, wind +5%). Clearly synthetic; the real final file replaces it."""
+    """Synthetic preliminary ERA5 test fixture (NOT a captured preliminary ERA5 publication):
+    final values perturbed (+0.8 C, rain x1.3, wind x1.05) to exercise correction handling.
+    The real final file later replaces it in the demo."""
     with gzip.open(RAW / "era5_2026-12-07_2026-12-13.json.gz", "rt", encoding="utf-8") as f:
         doc = json.load(f)
     for r in doc["responses"]:
@@ -66,7 +67,8 @@ def main():
                "fetch_ts": "2026-12-06T09:00:00"})
     st = P.run(inbox, db)
     con = P.connect(db)
-    show(con, "1. First run: 9 forecast runs (12-12 missing), preliminary ERA5, one corrupt file", st)
+    print("NOTE: synthetic test fixture - no real preliminary ERA5 publication is processed.")
+    show(con, "1. First run: 9 forecast runs (12-12 missing), SYNTHETIC preliminary ERA5 fixture, one corrupt file", st)
     print("  quarantined:", [tuple(r) for r in con.execute("SELECT file_name,error FROM bronze_file WHERE status='FAILED'")])
     fc = Q.latest_forecast(con, "TR", "temperature_2m_mean", "2026-12-14")
     print("  forecast for TR 14-Dec comes from run", fc["issue_ts"], "lead", fc["lead_days"])
@@ -92,7 +94,7 @@ def main():
     shutil.copy2(RAW / "era5_2026-12-07_2026-12-13.json.gz", inbox / "raw" / "era5_2026-12-07_2026-12-13.json.gz")
     _add(inbox, "era5_2026-12-07_2026-12-13.json.gz")
     st = P.run(inbox, db)
-    show(con, "4. Correction: final ERA5 (known 12-19) replaces the preliminary values", st)
+    show(con, "4. Correction test: final ERA5 (known 12-19) replaces the SYNTHETIC preliminary fixture", st)
     print("  change log (TR, 10-Dec; value-changing):")
     for r in con.execute("SELECT key,old_value,new_value,reason FROM gold_change_log WHERE change_type='CORRECTION' AND key LIKE 'TR|2026-12-10|%' ORDER BY change_id LIMIT 4"):
         print(f"    {r['key']}: {r['old_value']:.3f} -> {r['new_value']:.3f}  [{r['reason']}]")

@@ -1,277 +1,191 @@
-# GridSignal – reliable power and weather data you can trace
+# SkyGrid – hourly weather you can trace and trust
 
-GridSignal turns two public data streams into versioned, quality-flagged data products behind **one full-stack app** (FastAPI + React/Vite):
+SkyGrid turns ERA5 reanalysis and ECMWF IFS forecast runs into **trustworthy district- and state-level weather data** for four Indian states, all 50 districts and any point. It ships as one full-stack app: a FastAPI JSON API, a React/Vite dashboard and a reproducible bronze → silver → gold pipeline on SQLite.
 
-| Product | Folder | Guide | Data | Highlights |
-|---|---|---|---|---|
-| **GridPulse** (Assignment 1 – power) | [`gridpulse`](gridpulse/README.md) | [`gridpulse/GUIDE.md`](gridpulse/GUIDE.md) | State power for 5 states (Gujarat, Maharashtra, Karnataka, Goa, Tripura), 17–23 Nov 2025, from Grid-India Daily PSP reports (XLS + PDF) | XLS/PDF source priority, late files, corrections, quarantine, audit log, derived demand |
-| **SkyGrid** (Assignment 2 – weather) | [`skygrid`](skygrid/README.md) | [`skygrid/GUIDE.md`](skygrid/GUIDE.md) | Weather for 4 states, all 50 districts and any point, 7–13 Dec 2026, from ERA5 reanalysis and ten ECMWF IFS runs | Grid → district area weights, point queries, hourly API, forecast vintages, as-of replay, preliminary → final corrections, late runs |
+Every value carries its source, version and quality flag. Reruns are safe. Late forecast runs and reanalysis corrections follow explicit rules. A rule-based Q&A agent answers from gold data only and always states its rows and caveats.
 
-Both products use the same pattern: **bronze → silver → gold on SQLite**, idempotent reruns with a gold fingerprint, quality flags on every row, an audit log with old and new values, and a rule-based Q&A agent that keeps no hidden state. Everything runs offline from the bundled samples. Parquet export goes through DuckDB.
+**Scope of the bundled sample**
 
-- Product READMEs: scope, sources, verified facts, reliability rules, limitations.
-- Product guides: **file-by-file map** of each product folder and the role of every file: [`gridpulse/GUIDE.md`](gridpulse/GUIDE.md), [`skygrid/GUIDE.md`](skygrid/GUIDE.md).
-- Presentation package: slides, narrated videos and screenshots in [`presentation/`](presentation/README.md).
-
----
-
-## 1. Quick start
-
-```bash
-pip install -r requirements.txt       # Python 3.11+
-python -m app                         # builds missing warehouses, serves http://127.0.0.1:8000
-```
-
-- Dashboard: <http://127.0.0.1:8000> – the React build in `app/web` is served by FastAPI.
-- API docs (Swagger): <http://127.0.0.1:8000/docs>. Raw schema: `/openapi.json`.
-- Node 18+ is needed only to rebuild the frontend: `cd frontend && npm install && npm run build` (writes `app/web`).
-
-**First start.** The app builds any missing warehouse from the bundled samples.
-
-| Warehouse | Where | First build time | Size |
-|---|---|---|---|
-| GridPulse | `gridpulse/warehouse/power.db` | about 5 seconds | about 41 MB (incl. bronze copies) |
-| SkyGrid | `skygrid/warehouse/weather.db` | about 2–4 minutes (4.4 M grid rows + area weights) | about 1.8 GB |
-
-Both folders are git-ignored and rebuilt on demand. To start clean, delete the `warehouse/` folder and run again.
-
-## 2. Demo guide for interviewers (about 10 minutes)
-
-Start the app (`python -m app`), open <http://127.0.0.1:8000>, and follow this path. Every screen is live from the API; nothing is a static mock.
-
-| # | Screen | What to do | What to point out |
-|---|---|---|---|
-| 1 | **Overview** (`#/overview`) | Look at the two product cards | 35 power state-days, 54 weather regions, 10 forecast runs, tested counts, links to each product |
-| 2 | **GridPulse → Daily data** (`#/power/daily`) | Pick Maharashtra, click a day, open **lineage** | One gold row per state-day. The lineage modal lists every candidate XLS/PDF row, the priority rule and why the winner won |
-| 3 | **GridPulse → Analytics** | Scroll through the four analyses | Shares, weekday vs weekend, variability, provenance mix. Every chart has a table and a footnote with the rule used |
-| 4 | **GridPulse → Ask the data** | Ask "Which state had the highest energy met in the week?" and "Which days had a shortfall?" | Deterministic agent: lists the rows used, their flags, and a standing caveat. It says 0.0 MU because every source row says 0.0 MU |
-| 5 | **GridPulse → Reliability lab** | Click **Run the reliability demo** (about 15 s) | Five steps on a fresh temporary warehouse: first run, rerun (same fingerprint), late files, synthetic correction with old/new values, rerun. The main warehouse is untouched |
-| 6 | **SkyGrid → Explore** (`#/weather/explore`) | Pick a region and metric; open the **hourly** card; choose an **as-of replay** time | Daily rows with source file, flag and version; 24 UTC hours per IST day with the winning run, lead and flag; as-of replay shows what was known at that time |
-| 7 | **SkyGrid → Map & point** | Click a district; run the point query for Panaji (15.4909, 73.8278) at 2026-12-10T06:00 | Choropleth of 54 regions (4 states + 50 districts). Point query returns 31.09 °C from four grid nodes with weights. Points outside the grid raise an error, not an extrapolation |
-| 8 | **SkyGrid → Forecast skill** | Look at bias and MAE by lead day | Mean temperature MAE 0.64–0.66 °C across all 54 regions (leads 1–3). Sikkim is higher (1.64–1.97 °C) because the grid is coarse over the Himalaya |
-| 9 | **SkyGrid → Analyses** | Scroll through the six analyses | District temperatures, diurnal cycle, wind, rain, solar (GHI), forecast error, plus the GFS comparison |
-| 10 | **SkyGrid → Reliability lab** | Click **Run the reliability demo** (the first run takes about 2–3 minutes; later clicks return the cached result in seconds) | Nine runs + preliminary ERA5 + a corrupt file → rerun → late run flagged and kept → final ERA5 replaces preliminary (old value still visible in as-of) → rerun |
-| 11 | **SkyGrid → Ask the data** | Ask "How accurate is the 2-day temperature forecast?" | Same agent rules: rows, flags, caveat |
-| 12 | **Sources** (both products) | Look at the file tables | Real source URLs, publish dates, boundary version and licence, and which sources were rejected |
-| 13 | **API docs** (`/docs`) | Try one endpoint | One OpenAPI document for both products |
-
-Optional CLI demo (from the repository root):
-
-```bash
-cd gridpulse && PYTHONPATH=src python -m psp demo       # about 20 s, output also in gridpulse/docs/demo_output.txt
-cd gridpulse && PYTHONPATH=src python -m psp report
-cd skygrid   && PYTHONPATH=src python -m wx demo        # about 3 min, output also in skygrid/docs/demo_output.txt
-cd skygrid   && PYTHONPATH=src python -m wx ask "How accurate is the 2-day temperature forecast?"
-```
-
-The narrated videos in [`presentation/`](presentation/README.md) follow the same order and can be used as a back-up if a laptop or the network misbehaves.
-
-## 3. Repository layout
-
-```text
-bharat-signal/
-├── README.md                 this file: overview, run, demo script, API, design
-├── requirements.txt          Python packages for the app, tests and exports
-├── pytest.ini                makes `pytest app/tests` work from the root
-├── app/                      unified FastAPI backend + built React dashboard (served at :8000)
-│   ├── main.py               all routes, error handlers, static mount
-│   ├── power.py              read side for GridPulse: meta, daily, summary, analytics, lineage, quality, changes, runs, sources, ask
-│   ├── weather.py            read side for SkyGrid: meta, series (as-of), hourly, vintages, verification, point, map_values, analytics, quality, changes, runs, sources, ask
-│   ├── demo_runner.py        both Reliability lab demos on isolated temporary warehouses
-│   ├── web/                  production build of the React app (index.html + hashed assets)
-│   └── tests/test_api.py     14 API tests against a TestClient
-├── frontend/                 React + Vite source; `npm run build` writes app/web
-│   ├── src/App.jsx           hash router: #/overview, #/power/<tab>, #/weather/<tab>; theme switch
-│   ├── src/api.js            fetch wrapper, small cache, error text
-│   ├── src/charts.jsx        SVG/canvas chart components (no chart library)
-│   ├── src/components.jsx    shared UI: header, tabs, table, callout, skeleton, step cards
-│   ├── src/format.js, hooks.js, main.jsx, styles.css
-│   └── src/pages/            Overview, Power (5 tabs), Weather (7 tabs); see section 4
-├── gridpulse/                Assignment 1 product: pipeline, samples, CLI, tests, docs
-│   ├── README.md, GUIDE.md, pytest.ini, requirements.txt
-│   ├── src/psp/              config, parsers, pipeline, acquire, analysis, agent, demo, export, cli, api
-│   ├── data/samples/         14 real Grid-India files + manifest.csv
-│   ├── data/corrections/     synthetic 18-Nov correction used only by the demo
-│   ├── docs/                 example_results.md, demo_output.txt
-│   ├── tests/test_pipeline.py 7 tests
-│   ├── web/index.html        legacy static dashboard
-│   └── warehouse/            generated, git-ignored (power.db, bronze_files/, demo/)
-├── skygrid/                  Assignment 2 product: pipeline, samples, CLI, tests, docs
-│   ├── README.md, GUIDE.md, pytest.ini, requirements.txt, requirements-gfs.txt
-│   ├── src/wx/               config, geo, acquire, pipeline, query, analysis, agent, demo, export, gfs, gfs_cli, cli, api
-│   ├── data/samples/raw/     11 gzip-JSON files (1 ERA5 + 10 IFS runs)
-│   ├── data/samples/manifest.jsonl, data/samples/gfs/gfs_cropped.json
-│   ├── data/boundaries/regions.geojson   54 region polygons + metadata block
-│   ├── docs/                 example_results.md, demo_output.txt
-│   ├── tests/test_pipeline.py 8 tests
-│   ├── web/index.html        legacy static dashboard
-│   └── warehouse/            generated, git-ignored (weather.db, bronze_files/, demo/)
-└── presentation/             slides (3 .pptx), narrated videos (3 .mp4), screenshots, README with chapters
-```
-
-The two product guides explain **every file inside `gridpulse/` and `skygrid/`**: what it does, which function to start with, and how the file takes part in one run.
-
-## 4. How the app is put together
-
-```text
-Browser (React build in app/web)
-   │  fetch /api/power/*  or  /api/weather/*
-   ▼
-app/main.py            FastAPI routes + Swagger (/docs); validates parameters, maps errors to 400/404/409
-   │
-   ├─ app/power.py     reads gridpulse/warehouse/power.db via gridpulse/src/psp (psp.agent for /ask)
-   └─ app/weather.py   reads skygrid/warehouse/weather.db via skygrid/src/wx (wx.query, wx.agent)
-   │
-   ├─ app/demo_runner.py   POST /api/power/demo, /api/weather/demo: fresh temp warehouse, main DB untouched,
-   │                       result cached in memory per server process
-   ▼
-SQLite warehouses (rebuilt from bundled samples on first start)
-```
-
-Frontend tabs:
-
-| Product | Route | Tabs |
-|---|---|---|
-| Overview | `#/overview` | headline counts, product links, run instructions |
-| GridPulse | `#/power/<tab>` | Daily data · Analytics · Reliability lab · Ask the data · Sources |
-| SkyGrid | `#/weather/<tab>` | Explore · Map & point · Forecast skill · Analyses · Reliability lab · Ask the data · Sources |
-
-The frontend has no chart library and no CSS framework: charts and layout are local components, so `npm install` needs only React and Vite. Light and dark themes are both built in.
-
-## 5. API
-
-Swagger UI at `/docs` lists every parameter and response. Summary:
-
-| Method & path | Purpose |
+| Item | Value |
 |---|---|
-| `GET /api/health` | `{status, power_db, weather_db}` – quick liveness check |
-| `GET /api/overview` | headline counts for both products |
-| `GET /api/power/meta` | states, dates, file counts, fingerprint, last run |
-| `GET /api/power/daily?state=` | gold state-days (35 rows, or 7 for one state) with flags and provenance |
-| `GET /api/power/summary` | seven-day totals per state |
-| `GET /api/power/analytics` | shares, weekday vs weekend, variability, provenance mix, unusual days |
-| `GET /api/power/lineage?state=&date=` | gold row, priority rule, every candidate silver row, quarantined files, change history |
-| `GET /api/power/quality` | open data-quality results (`dq_result`) + flag counts |
-| `GET /api/power/changes?limit=` | audit log (old value, new value, reason) |
-| `GET /api/power/runs`, `/api/power/sources` | run history, source descriptions and file list |
-| `GET /api/power/ask?q=` | agent answer `{answer, rows, flags, caveat}` |
-| `POST /api/power/demo` | five-step reliability demo, isolated warehouse (about 15 s, then cached) |
-| `GET /api/weather/meta` | regions, dates, metrics, counts, boundary metadata, fingerprint |
-| `GET /api/weather/series?region=&metric=&start=&end=&as_of=` | daily actual + latest forecast, optional as-of replay |
-| `GET /api/weather/hourly?region=&variable=&date=&as_of=` | 24 UTC hours of one IST day with winning run, lead, flag |
-| `GET /api/weather/vintages?region=&metric=&date=&as_of=` | all forecast runs for one region-day, best run marked |
-| `GET /api/weather/verification?metric=` | bias, MAE, RMSE by lead day and by region |
-| `GET /api/weather/point?lat=&lon=&variable=&valid_ts=&kind=&issue_ts=` | bilinear point value from 4 grid nodes with weights and provenance |
-| `GET /api/weather/map_values?metric=&date=&as_of=` | values for all 54 regions for the choropleth |
-| `GET /api/weather/analytics` | the six analyses + GHI + GFS comparison |
-| `GET /api/weather/quality`, `/changes`, `/runs`, `/sources` | DQ results, audit log, 10 runs, sources and boundary licence metadata |
-| `GET /api/weather/regions.geojson` | 54 polygons + `metadata` (source, IDs, year, licence) |
-| `GET /api/weather/ask?q=` | agent answer for weather questions |
-| `POST /api/weather/demo` | five-step reliability demo, isolated warehouse (about 2–3 min first time, then cached) |
+| Regions | 54 = 4 states (Goa, Maharashtra, Sikkim, Tripura) + 50 districts (GA 2, MH 36, SK 4, TR 8) |
+| Period | 7 full IST days, 7–13 Dec 2026 |
+| Weather variables | 7 variables, 11 daily metrics |
+| Actual rows | 4,158 (54 regions × 11 metrics × 7 days, all `OK` with 24 valid hours) |
+| Forecast rows | 29,700 (10 IFS 00Z runs × 54 regions × 11 metrics × 5 dates); edge dates are `PARTIAL_DAY` |
+| Forecast skill | Temperature MAE at leads 1–3 days: 0.658 / 0.641 / 0.630 °C (all 54 regions vs ERA5) |
+| Gold fingerprint | `0d7503d366397d01` |
 
-Errors use standard HTTP codes: `400` bad parameter, `404` unknown region/point outside the grid, `409` a demo is already running.
+The sample is bundled, so everything runs offline. Nothing in the app is a static mock.
 
-## 6. Data scope and verified facts
+## 1. Run SkyGrid locally
 
-### GridPulse (power)
+Requirements: Python 3.11+ and pip. Node 18+ is needed only to rebuild the React dashboard.
 
-- **Scope:** 5 states × 7 days (2025-11-17 … 2025-11-23) = **35 state-days**; **14 real Grid-India files** (7 XLS + 7 PDF, 13.3 MB) in `gridpulse/data/samples/raw`.
-- **Layers:** 14 bronze files, 546 bronze records, 70 silver rows, 35 gold rows.
-- **Flags:** 24 `OK`, 10 `LATE_ARRIVAL` (21 and 23 Nov were published on 2025-12-29), 1 `WARN_LOAD_FACTOR_IMPLAUSIBLE` (Tripura, 19 Nov – kept and flagged).
-- **Shortage is 0.0:** every source row (XLS and PDF) gives energy shortage 0.0 MU and shortage at maximum demand 0.0 MW. Gold equals the XLS rows. `energy_required_mu` therefore equals `energy_met_mu` and is a **lower bound** on demand; the UI, agent and docs say so.
-- The 18-Nov correction used in the demo is synthetic and labelled.
-
-### SkyGrid (weather)
-
-- **Scope:** **54 regions** = 4 states (GA, MH, SK, TR) + **all 50 districts** (GA 2, MH 36, SK 4, TR 8); 566 grid nodes; coverage 1.0 per state.
-- **Window:** declared 2026-12-07 … 2026-12-13 IST. Hourly data are stored in UTC, so the stored IST days are 7–14 Dec; edge days are `PARTIAL_DAY` (7 Dec: 19 h, 14 Dec: 5 h).
-- **Actuals:** 4,752 gold rows = 54 × 11 metrics × 8 days (3,564 `OK`, 1,188 `PARTIAL_DAY`).
-- **Forecasts:** **ten** IFS 00Z runs (4–13 Dec; the first starts three days before the period) → 29,700 gold rows = 10 × 54 × 11 × 5 IST dates (17,796 `OK`, 11,904 `PARTIAL_DAY`).
-- **Silver:** 4,457,648 grid rows; 425,202 region-hourly rows (1,182 expected hours dropped because the IFS source had null precipitation/radiation hours; hours with < 90 % valid weight are dropped, not extrapolated).
-- **Analyses and verification** use the six full IST days (8–13 Dec).
-- **Skill:** mean temperature MAE across all 54 regions is 0.64–0.66 °C (leads 1–3); GA 0.37–0.43, MH 0.23–0.30, TR 0.35–0.39, SK 1.64–1.97 °C.
-- **Other results:** mean daily GHI 5.53 (GA), 4.94 (MH), 4.00 (TR), 2.70 (SK) kWh/m²/day; rain SK 56.6 mm, TR 2.5 mm; Panaji point query 31.09 °C.
-- **Boundaries:** geoBoundaries gbOpen ADM1 (IND-ADM1-93758946, 2011, CC BY 2.5 IN) and ADM2 (IND-ADM2-76128533, 2021, ODbL 1.0); version, date, source and licence are in the `metadata` block of `skygrid/data/boundaries/regions.geojson`.
-- **Honest labels:** the preliminary ERA5 snapshot in the demo is synthetic; sample `known_ts` values are nominal (forecast runs issue + 7 h; final ERA5 2026-12-19) because samples were back-filled; the true fetch time is in `fetch_ts`. Sikkim has 4 districts in the ADM2 release (Pakyong and Soreng are not in it).
-
-## 7. Reliability model (short form)
-
-| Concern | GridPulse | SkyGrid |
-|---|---|---|
-| Re-run / duplicate | files keyed by SHA-256 → skipped; gold upserted by key; fingerprint stored per run | same |
-| Late arrival | `LATE_ARRIVAL` flag + change-log entry; late file fills or updates the row | late run stored, flagged `LATE_ARRIVAL`; it never displaces a newer run as "latest forecast" |
-| Source upgrade / correction | PDF → XLS upgrade (`SOURCE_UPGRADE`), revised values (`REVISED`), version + 1, old value kept | final ERA5 replaces preliminary (`PRELIMINARY` → `REVISED`), version + 1, value change logged as `CORRECTION` |
-| Bad file | own transaction, `FAILED` + reason, quarantined, retried later, never blocks other files | same, plus checks on node count, returned grid node, units and array lengths |
-| As-of replay | change log keeps history | every row has `known_ts`; the same rules are re-evaluated ignoring rows known later |
-| Missing data | `MISSING` row in gold, listed in `dq_result` | hour dropped if < 90 % valid weight; day < 24 h flagged `PARTIAL_DAY` and excluded from verification |
-
-Full rule tables are in [`gridpulse/README.md`](gridpulse/README.md) section 4 and [`skygrid/README.md`](skygrid/README.md) section 5.
-
-## 8. Tests and checks
+### Start the app (from the repository root)
 
 ```bash
-pytest app/tests -q                   # 14 API tests for the unified app (run from repo root; pytest.ini sets pythonpath)
-(cd gridpulse && pytest -q)           # 7 GridPulse pipeline tests
-(cd skygrid && pytest -q)             # 8 SkyGrid pipeline tests (about 6–7 minutes: full grid rebuilds)
+python -m venv .venv
+
+# Windows (Git Bash)
+source .venv/Scripts/activate
+# Windows (PowerShell)
+# .venv\Scripts\Activate.ps1
+# macOS / Linux
+# source .venv/bin/activate
+
+pip install -r requirements.txt
+python -m app
 ```
 
-- API tests cover the index and asset MIME types, overview counts, power meta/daily/lineage/summary/changes/runs/sources/ask, weather meta/series/as-of/vintages/hourly/verification/point/map/geojson/analytics/quality/changes/runs/sources/ask.
-- GridPulse tests cover XLS vs PDF agreement, previous-day semantics, full load + idempotent rerun, PDF fallback then XLS upgrade, corrupt-file quarantine, correction with audit log, agent caveats.
-- SkyGrid tests cover weights/coverage, rerun idempotency, corrupt file and unit-change quarantine, final-replaces-preliminary with as-of, late run vs newer run, bilinear point query and out-of-grid error, GFS wind + sample, hourly winners and as-of replay.
+Open these in a browser:
 
-Product CLIs (run from each product folder with `PYTHONPATH=src`):
+- Dashboard: <http://127.0.0.1:8000/> (Overview also works at `#/weather/overview`)
+- API docs (Swagger): <http://127.0.0.1:8000/docs>
+- Health check: <http://127.0.0.1:8000/api/health>
 
-```bash
-cd gridpulse && PYTHONPATH=src python -m psp demo   # also: run, report, ask, acquire, export
-cd skygrid   && PYTHONPATH=src python -m wx demo    # also: run, report, ask, point, acquire, export
-```
+**First start:** the app builds `skygrid/warehouse/weather.db` from the bundled samples. This takes about 2–4 minutes and needs about 1.7 GB of disk. Later starts reuse the built warehouse. The warehouse is git-ignored. To start clean, delete `skygrid/warehouse` and run `python -m app` again.
 
-## 9. Presentation package
-
-- **Slides — GridPulse (Assignment 1):** [`presentation/GridPulse_Demo.pptx`](presentation/GridPulse_Demo.pptx) – 12 slides with speaker notes.
-- **Slides — SkyGrid (Assignment 2):** [`presentation/SkyGrid_Demo.pptx`](presentation/SkyGrid_Demo.pptx) – 13 slides with speaker notes.
-- **Slides — combined:** [`presentation/GridSignal_Demo.pptx`](presentation/GridSignal_Demo.pptx) – 15 slides.
-- **Videos:** `GridPulse_Demo.mp4` (1 min 25 s), `SkyGrid_Demo.mp4` (1 min 54 s), `GridSignal_Demo.mp4` (2 min 10 s); 1080p, voice + on-screen captions.
-- **Screenshots:** 8 captures of the running app in [`presentation/screenshots/`](presentation/screenshots/).
-- Chapters, narration script and data notes: [`presentation/README.md`](presentation/README.md).
-
-## 10. Rebuild the frontend
+### Rebuild the dashboard (optional)
 
 ```bash
 cd frontend
-npm install
-npm run build          # writes ../app/web (hashed JS/CSS), served by FastAPI
-# development with hot reload: python -m app in one terminal, npm run dev in another (port 5173, proxies /api)
+npm ci
+npm run build
+cd ..
 ```
 
-## 11. Design decisions and trade-offs
+This writes `app/web`. The FastAPI app serves that folder. No Node is needed to run the app.
 
-- **One app, two products.** GridPulse and SkyGrid keep separate pipelines, warehouses, tests and READMEs. The app layer only reads the gold tables through each product's own code, so each product can be shown alone.
-- **SQLite.** Zero setup, a single file per product, easy to rebuild and copy. The layered schema (bronze/silver/gold + change log + DQ + runs) maps directly to Postgres or Delta; `export` writes Parquet through DuckDB.
-- **Rule-based agent, no LLM.** Answers are deterministic, testable and list the rows, flags and caveats. The same `respond()` function could sit behind an LLM tool call later.
-- **Small, honest samples.** GridPulse: five states, one week, official files. SkyGrid: four states including a small state and a hill state, so scale and quality problems show up. Synthetic demo items are labelled in data, UI and docs.
-- **Frontend without heavy libraries.** Only React and Vite; charts are local SVG/canvas components so the build is small and works offline.
+### Run checks
 
-## 12. Limits and things not done
+```bash
+# From the repository root
+pytest app/tests -q                       # 11 API tests, about 6 seconds
 
-- **GridPulse:** "Energy required" is derived and a lower bound; true unrestricted demand is not published. Shortage is zero in every source row, so shortage cannot rank states. PDF parsing is tied to the current NLDC layout (validated, but a template change needs a parser update). Not done: hourly state data, generation mix, scheduler config, alerting.
-- **SkyGrid:** ERA5 is a reanalysis, not a station measurement; 0.25° (~25 km) is coarse for coastal and hill districts. Forecast error is IFS-vs-ERA5 agreement. Districts smaller than a few grid cells share values. The ADM2 snapshot lists 4 Sikkim districts. Not done: station validation, population weighting, multi-provider blend, 6-hourly cycles, scheduler config.
-- **App:** single user, local only. No login, no database server, no deployment scripts.
+# SkyGrid pipeline tests (8 tests, about 7–8 minutes because they rebuild the grid)
+cd skygrid
+export PYTHONPATH=src                     # PowerShell: $env:PYTHONPATH="src"
+pytest -q
+```
 
-## 13. Data sources and attribution
+### Use the SkyGrid command line (optional)
 
-- **GridPulse:** Grid-India (NLDC) Daily Power Supply Position reports, <https://grid-india.in> (XLS primary, PDF fallback). Downloaded through Grid-India's public file API; sample URL and publish time per file are in `gridpulse/data/samples/manifest.csv`.
-- **SkyGrid:** ERA5 and ECMWF IFS 0.25° hourly values through Open-Meteo (<https://open-meteo.com>, archive and single-runs APIs). NOAA GFS 0.25° GRIB2 from <https://noaa-gfs-bdp-pds.s3.amazonaws.com> for comparison only. Boundaries from geoBoundaries (<https://www.geoboundaries.org>) gbOpen: ADM1 CC BY 2.5 IN (DataMeet), ADM2 ODbL 1.0 (Pathways Data Pvt. Ltd. / lgdirectory.gov.in).
+```bash
+cd skygrid
+export PYTHONPATH=src                     # PowerShell: $env:PYTHONPATH="src"
 
-## 14. Troubleshooting
+python -m wx run                          # load data/samples into warehouse/weather.db
+python -m wx demo                         # 5-step reliability scenario in warehouse/demo
+python -m wx report                       # writes docs/example_results.md
+python -m wx ask "How accurate is the 2-day temperature forecast?"
+python -m wx ask "Point query at 15.4909, 73.8278 on 10 Dec 2026 06:00 UTC"
+python -m wx point 15.4909 73.8278 temperature_2m 2026-12-10T06:00
+python -m wx export                       # Parquet through DuckDB
+python -m wx acquire --era5 2026-12-07 2026-12-13 --runs 2026-12-04T00:00 2026-12-13T00:00
+```
+
+`acquire` needs internet access. `demo` uses an isolated `warehouse/demo/` and never touches the main warehouse.
+
+## 2. What SkyGrid does
+
+- **Acquire / parse:** hourly ERA5 reanalysis and one file per ECMWF IFS 0.25° run from Open-Meteo; district and state polygons from geoBoundaries; optional NOAA GFS 0.25° GRIB2 comparison sample.
+- **Grid → region:** area weights (cell ∩ polygon × cos(lat)) on 566 0.25° grid nodes, with coverage and valid-weight checks. Hourly values are aggregated to IST civil days (11 daily metrics from 7 variables).
+- **Exact IST window:** the ERA5 acquisition requests UTC dates around the period and trims to **6 Dec 2026 19:00 – 13 Dec 2026 18:00 UTC**. This is exactly seven IST days (168 hours). No 14 Dec data is stored.
+- **Bronze → silver → gold on SQLite:** raw payloads are kept byte-for-byte (SHA-256 keyed); silver keeps grid nodes (for point queries) and region-hourly series; gold holds actual and forecast daily rows with version, flags, known time and provenance.
+- **Reliability:** idempotent reruns with a fingerprint; every forecast vintage kept; the latest *issued* run (not latest *arrived*) is the default forecast; as-of replay; late runs flagged and logged; corrupt or unit-changed files quarantined; bad values counted.
+- **Point queries:** bilinear interpolation of the four surrounding 0.25° grid nodes. Returns value, region, nodes, weights and provenance. Points outside the grid raise an error.
+- **Analyses:** district temperatures, diurnal cycle, wind, rain, solar radiation, forecast skill and a GFS comparison.
+- **Rule-based Q&A:** answers from gold only, lists the rows used and their flags, adds a standing caveat, and never invents a missing value. No LLM or API key.
+- **Reproducible demo:** first run, idempotent rerun, late run, preliminary → final correction, and rerun after correction, on a fresh temporary warehouse.
+
+## 3. Demo guide (about 8 minutes)
+
+Start the app with `python -m app` and open <http://127.0.0.1:8000/>.
+
+| # | Screen | What to do | What to point out |
+|---|---|---|---|
+| 1 | **Overview** | Change state tabs, variable, aggregation and forecast run. Click a district on the map. Try Data / Delta, Map / List and both heatmap tabs. | Model availability grid, multi-run hourly chart, 54-region map, deviation and disagreement heatmaps. Every value is live from the API. |
+| 2 | **Explore** (`#/weather/explore`) | Pick a region and metric. Open the hourly card. Choose an as-of replay time. | Daily rows with source file, flag and version. 24 UTC hours per IST day with the winning run, lead and flag. As-of replay shows what was known then. |
+| 3 | **Map & point** (`#/weather/map`) | Click a district. Run the point query for Panaji (15.4909, 73.8278) at 2026-12-10T06:00. | Choropleth of 54 regions. The point query returns 31.09 °C from four grid nodes with weights. Points outside the grid raise an error. |
+| 4 | **Forecast skill** (`#/weather/skill`) | Look at bias and MAE by lead day. | Mean temperature MAE is 0.63–0.66 °C across all 54 regions (leads 1–3). Sikkim is higher (1.62–1.98 °C) because the grid is coarse over the Himalaya. |
+| 5 | **Analyses** (`#/weather/analyses`) | Scroll through the six analyses. | District temperatures, diurnal cycle, wind, rain, solar (GHI), forecast error, plus the GFS comparison. |
+| 6 | **Reliability lab** (`#/weather/reliability`) | Click **Run the reliability demo**. The first run takes about 4 minutes; later clicks return the cached result in seconds. | Nine runs + synthetic preliminary ERA5 test fixture + a corrupt file → rerun → late run flagged and kept → final ERA5 replaces the fixture (old fixture value still visible in as-of) → rerun. |
+| 7 | **Ask the data** (`#/weather/agent`) | Ask "How accurate is the 2-day temperature forecast?" | The agent lists the rows used, their flags and a caveat. |
+| 8 | **Sources** (`#/weather/sources`) | Look at the file tables and snapshot choice. | Source URLs, licences, boundary version and licence, and which files were rejected. |
+| 9 | **API docs** (`/docs`) | Try one endpoint. | One OpenAPI document for SkyGrid. |
+
+## 4. Two things to state clearly
+
+- **Synthetic preliminary ERA5:** the preliminary snapshot in the Reliability lab is a **synthetic test fixture**, not a real preliminary ERA5 publication. It is generated by perturbing the final file (temperature +0.8 °C, rain ×1.3, wind ×1.05) to test correction handling. It exists only in the demo and is labelled there.
+- **Boundary snapshot:** SkyGrid keeps the 2021 geoBoundaries ADM2 snapshot for all four states so every state uses one release. That release lists **4 Sikkim districts** (Pakyong and Soreng are not in it). The ADM2 data is ODbL 1.0 and ADM1 is CC BY 2.5 IN.
+
+Forecast runs still have `PARTIAL_DAY` edge dates because each IFS run covers 96 UTC hours. Those forecast rows are excluded from verification. ERA5 is a reanalysis, not a station measurement; 0.25° (~25 km) is coarse for coastal and hill districts. Forecast error is IFS-vs-ERA5 agreement.
+
+## 5. API endpoints
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/health` | `{status, weather_db}` liveness check |
+| `GET /api/overview` | headline counts, window, latest run and lead-1 skill |
+| `GET /api/weather/meta` | regions, states, dates, counts, fingerprint, latest run |
+| `GET /api/weather/series?region=&metric=&start=&end=&as_of=` | daily actuals, forecasts and current values with as-of replay |
+| `GET /api/weather/hourly?region=&variable=&date=&as_of=` | 24 UTC hours of one IST day with the winning forecast run |
+| `GET /api/weather/vintages?region=&metric=&date=&as_of=` | every forecast run for one region-day |
+| `GET /api/weather/verification?metric=` | bias, MAE and RMSE by lead day |
+| `GET /api/weather/point?lat=&lon=&variable=&valid_ts=&kind=` | bilinear point query with nodes and weights |
+| `GET /api/weather/map_values?metric=&date=&as_of=` | values for all 54 regions on one date |
+| `GET /api/weather/regions.geojson` | region polygons and boundary metadata |
+| `GET /api/weather/analytics` | six analyses computed live from gold |
+| `GET /api/weather/quality` | data-quality results and flag counts |
+| `GET /api/weather/changes?limit=` | audit log with old value, new value and reason |
+| `GET /api/weather/runs` | run history and gold fingerprint |
+| `GET /api/weather/sources` | source descriptions, boundary summary and bronze file list |
+| `GET /api/weather/ask?q=` | agent answer `{answer, rows, flags, caveat}` |
+| `POST /api/weather/demo` | five-step reliability demo (about 4 min first time, then cached) |
+
+## 6. Repository layout
+
+```text
+.
+├── README.md                this file
+├── requirements.txt         SkyGrid app dependencies
+├── pytest.ini               runs app/tests from the root
+├── app/                     FastAPI backend + built React dashboard (served at :8000)
+│   ├── main.py              routes, error handlers, static mount
+│   ├── weather.py           read side: meta, series, hourly, vintages, verification, point, map, analytics, quality, changes, runs, sources, ask
+│   ├── demo_runner.py       isolated SkyGrid reliability demo
+│   ├── tests/test_api.py    API tests
+│   └── web/                 built frontend (generated by `npm run build`)
+├── frontend/                React + Vite source
+│   └── src/pages/           Weather (Overview dashboard + 7 tabs)
+└── skygrid/                 SkyGrid pipeline, samples, CLI, tests and docs
+    ├── README.md            scope, data, verification, how to run
+    ├── GUIDE.md             file-by-file map
+    ├── src/wx/              acquire, pipeline, geo, query, analysis, agent, api, cli
+    ├── data/                bundled samples, manifest, boundaries
+    ├── tests/               8 pipeline tests
+    ├── docs/                example results and demo output
+    └── warehouse/           generated, git-ignored (weather.db, bronze_files/, demo/)
+```
+
+`skygrid/GUIDE.md` explains every file in the pipeline folder. `skygrid/README.md` has detailed methods, tables and data notes.
+
+## 7. Data sources and attribution
+
+- ERA5 and ECMWF IFS 0.25° hourly values through Open-Meteo (<https://open-meteo.com>, archive and single-runs APIs).
+- NOAA GFS 0.25° GRIB2 from <https://noaa-gfs-bdp-pds.s3.amazonaws.com> for comparison only.
+- Boundaries from geoBoundaries (<https://www.geoboundaries.org>) gbOpen: ADM1 CC BY 2.5 IN (DataMeet), ADM2 ODbL 1.0 (Pathways Data Pvt. Ltd. / lgdirectory.gov.in).
+
+## 8. Troubleshooting
 
 | Symptom | Fix |
 |---|---|
-| Port 8000 in use | `uvicorn app.main:app --port 8001` from the repo root, or stop the other process |
-| `ModuleNotFoundError: app` | Run `python -m app` from the repository root (`bharat-signal`) |
-| `ModuleNotFoundError: psp` / `wx` in a product CLI | Set `PYTHONPATH=src` inside that product folder (PowerShell: `$env:PYTHONPATH="src"`) |
-| Frontend looks old after an edit | `cd frontend && npm run build`; then hard-refresh the browser |
-| Weather Reliability lab takes minutes | First run rebuilds a temporary warehouse (about 2–3 min); later runs are cached until the server restarts |
-| Warehouse looks wrong after experiments | Delete `gridpulse/warehouse` and/or `skygrid/warehouse` and restart `python -m app` |
+| Port 8000 in use | `uvicorn app.main:app --port 8001` from the repository root, or stop the other process |
+| `ModuleNotFoundError: app` | Run `python -m app` from the repository root |
+| `ModuleNotFoundError: wx` in the CLI | Set `PYTHONPATH=src` inside `skygrid/` (PowerShell: `$env:PYTHONPATH="src"`) |
+| Frontend looks old after an edit | `cd frontend && npm run build`, then hard-refresh the browser |
+| Reliability lab takes minutes | First run rebuilds a temporary warehouse (about 4 minutes); later runs are cached until the server restarts |
+| Warehouse looks wrong after experiments | Delete `skygrid/warehouse` and restart `python -m app` |
 | `/docs` or a JSON path shows the dashboard | Hash routes start with `#/`; `/docs` and `/api/*` do not. Reload without a stale cache |
-| SkyGrid tests are slow | They rebuild the full grid several times (about 6–7 minutes). Run them in the background or one test at a time |
+| SkyGrid tests are slow | They rebuild the full grid several times (about 7–8 minutes) |

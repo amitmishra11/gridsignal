@@ -49,15 +49,49 @@ def _save(name, meta, responses):
     raw.mkdir(parents=True, exist_ok=True)
     with gzip.open(raw / name, "wt", encoding="utf-8", compresslevel=9) as f:
         json.dump({"meta": meta, "responses": responses}, f, separators=(",", ":"))
-    with open(C.SAMPLES_DIR / "manifest.jsonl", "a", encoding="utf-8") as f:
-        f.write(json.dumps({"file_name": name, **meta}) + "\n")
+    man = C.SAMPLES_DIR / "manifest.jsonl"
+    lines = []
+    if man.exists():
+        lines = [l for l in man.read_text(encoding="utf-8-sig").splitlines()
+                 if l.strip() and json.loads(l).get("file_name") != name]
+    lines.append(json.dumps({"file_name": name, **meta}))
+    man.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def era5_window_utc(start, end):
+    """UTC hour bounds for IST civil dates start..end (e.g. 2026-12-07..2026-12-13 -> 6 Dec 19:00..13 Dec 18:00).
+
+    A daily value uses the 24 hourly records assigned to one IST day by the pipeline (00:30-23:30 IST labels).
+    The archive API takes UTC dates, so fetch one extra UTC day on each side and trim to these bounds."""
+    s, e = datetime.fromisoformat(start), datetime.fromisoformat(end)
+    first = s - timedelta(minutes=C.IST_OFFSET_MIN) + timedelta(minutes=30)
+    last = first + timedelta(days=(e - s).days, hours=23)
+    return first.strftime("%Y-%m-%dT%H:%M"), last.strftime("%Y-%m-%dT%H:%M")
+
+
+def _trim_hourly(res, first, last):
+    kept = 0
+    for r in res:
+        h = r["hourly"]
+        idx = [i for i, t in enumerate(h["time"]) if first <= t <= last]
+        for k in h:
+            h[k] = [h[k][i] for i in idx]
+        kept = len(idx)
+    return kept
 
 
 def fetch_era5(start, end, product="ERA5_FINAL"):
+    """Fetch ERA5 for the IST civil dates start..end, trimmed to exact IST day boundaries (24 h per day)."""
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
-    res = _fetch(ARCHIVE, f"start_date={start}&end_date={end}&models=era5")
+    first, last = era5_window_utc(start, end)
+    res = _fetch(ARCHIVE, f"start_date={first[:10]}&end_date={last[:10]}&models=era5")
+    hours = _trim_hourly(res, first, last)
+    want = (datetime.fromisoformat(last) - datetime.fromisoformat(first)).total_seconds() / 3600 + 1
+    if hours != int(want):
+        raise RuntimeError(f"ERA5 window {first}..{last}: expected {int(want)} hours, got {hours}")
     _save(f"era5_{start}_{end}.json.gz", {
         "product": product, "issue_ts": None, "fetch_ts": now, "start": start, "end": end,
+        "window_utc_start": first, "window_utc_end": last, "hours": hours,
         "source": ARCHIVE, "model": "era5"}, res)
 
 

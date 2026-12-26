@@ -22,7 +22,7 @@ GOLD    gold_actual_daily    region × IST-day × metric   (best product wins, v
         gold_forecast_daily  region × run × IST-day × metric (every vintage kept, lead days)
         + gold_change_log (old/new value, reason), dq_result, pipeline_run (fingerprint)
         │
-        ├─ app/weather.py → FastAPI → React dashboard (#/weather/explore, map, skill, analyses, reliability, agent, sources)
+        ├─ app/weather.py → FastAPI → React dashboard (#/weather/overview dashboard, explore, map, skill, analyses, reliability, agent, sources)
         ├─ query.py       → python -m wx point / region series / hourly / verification / as-of
         ├─ agent.py       → python -m wx ask  and  /api/weather/ask
         └─ analysis.py    → docs/example_results.md
@@ -120,13 +120,13 @@ skygrid/
 |---|---|
 | `query.py` | `region_daily(con, region, metric, start, end, as_of)` – actual daily rows with provenance (as-of rebuilds from silver ignoring later `known_ts`). `latest_forecast(con, region, metric, date, as_of)` – most recently *issued* eligible run, not the most recently arrived. `verification(con, metric)` – bias, MAE, RMSE by region and lead day (partial days excluded). `point(con, lat, lon, variable, valid_ts, kind, issue_ts)` – bilinear weights of the 4 surrounding nodes; returns value, region, nodes, weights, product, known time; raises `LookupError` outside the grid. `region_hourly(con, region, variable, day, as_of)` – the 24 UTC hours of one IST day with the winning actual, the winning forecast run, lead hours, late flag and run count. |
 | `agent.py` | `parse_dates`, `parse_as_of`, `find_regions`, `respond(q, con)`, `answer(q)`. Recognises a region or district, a metric, a date or range and an intent: daily value or range, average/total, ranking, default forecast, as-of replay, forecast skill, point query. Answers from gold/query only; lists rows, flags and a caveat. |
-| `analysis.py` | `write_report()` builds `docs/example_results.md`: district temperatures (all 50 districts), diurnal cycle by IST hour, forecast-vs-reanalysis table for the states, wind comparison, precipitation distribution, solar resource (GHI = sum of hourly W/m² ÷ 1000), GFS comparison and the Panaji point query. Uses the six full IST days 8–13 Dec. |
+| `analysis.py` | `write_report()` builds `docs/example_results.md`: district temperatures (all 50 districts), diurnal cycle by IST hour, forecast-vs-reanalysis table for the states, wind comparison, precipitation distribution, solar resource (GHI = sum of hourly W/m² ÷ 1000), GFS comparison and the Panaji point query. Uses all seven full IST days 7–13 Dec. |
 | `gfs.py`, `gfs_cli.py` | Second forecast provider for comparison. `download()` fetches only the needed GRIB2 byte ranges from NOAA's public bucket; `read_grib()` decodes with cfgrib/xarray; `region_values()` area-weights to the regions; `build_sample()` writes `data/samples/gfs/gfs_cropped.json`; `compare(con)` returns bias and MAE per state. `gfs_cli` is the command-line wrapper. Needs `requirements-gfs.txt`. |
-| `acquire.py` | Optional live download. `fetch_era5(start, end)` calls the Open-Meteo archive API; `fetch_run(run_utc, days=4)` calls the single-runs API for one 00 UTC IFS run; `_save()` writes a `.json.gz` and appends a manifest line with real `fetch_ts`. Needs internet. |
-| `demo.py` | `main()` builds an isolated inbox: 9 runs (12-12 missing), a synthetic preliminary ERA5 (`make_prelim`: final +0.8 °C, rain ×1.3, wind ×1.05) and one corrupt file; runs the pipeline 5 times (first run, rerun, late 12-12 run, final ERA5 replaces preliminary, rerun) and prints the key facts. Main warehouse untouched. |
+| `acquire.py` | Optional live download. `fetch_era5(start, end)` takes IST civil dates, requests the UTC archive dates (one extra day each side) and trims to exact IST hour boundaries (`era5_window_utc`; 7–13 Dec → 6 Dec 19:00–13 Dec 18:00 UTC = 168 h); `fetch_run(run_utc, days=4)` calls the single-runs API for one 00 UTC IFS run; `_save()` writes a `.json.gz` and replaces that file's manifest line with real `fetch_ts`. Needs internet. |
+| `demo.py` | `main()` builds an isolated inbox: 9 runs (12-12 missing), a **synthetic preliminary ERA5 test fixture** (`make_prelim`: final +0.8 °C, rain ×1.3, wind ×1.05; not a captured preliminary ERA5 publication) and one corrupt file; runs the pipeline 5 times (first run, rerun, late 12-12 run, final ERA5 replaces the synthetic fixture, rerun) and prints the key facts. Main warehouse untouched. |
 | `export.py` | `to_parquet()` writes the main tables to `warehouse/parquet/*.parquet` with DuckDB. |
 | `cli.py` | `python -m wx <command>`: `run`, `report`, `export`, `ask "<question>"`, `point lat lon variable valid_ts`, `acquire --era5 START END --runs FIRST LAST`, `demo`. |
-| `api.py`, `web/index.html` | Legacy standalone API (port 8002) and static page. The unified app at the repository root is the main interface. |
+| `api.py`, `web/index.html` | Legacy standalone API (port 8002) and static page. The full-stack app at the repository root is the main interface. |
 
 ### Data and docs
 
@@ -156,7 +156,7 @@ skygrid/
 
 Flags: `OK`, `PRELIMINARY`, `REVISED`, `PARTIAL_DAY`, `LATE_ARRIVAL` (combined with `|`).
 
-## 5. Where a click goes (unified app)
+## 5. Where a click goes (full-stack app)
 
 | Screen / API | Path through the code |
 |---|---|
@@ -176,12 +176,13 @@ Flags: `OK`, `PRELIMINARY`, `REVISED`, `PARTIAL_DAY`, `LATE_ARRIVAL` (combined w
 
 | Task | Where |
 |---|---|
-| Add or remove a state/district | Replace `data/boundaries/regions.geojson`, keep a `metadata` block, update `config.STATES`; re-acquire or re-crop samples for the new nodes. |
+| Add or remove a state/district | Replace `data/boundaries/regions.geojson`, keep a `metadata` block, update `config.STATES`; re-acquire or re-crop samples for the new nodes. The bundled snapshot is retained (ADM1 2011, ADM2 2021) so all four states use one release; Sikkim has 4 districts in that ADM2 release (no Pakyong or Soreng). |
 | Add a variable or daily metric | Add the hourly variable to `config.VARIABLES` (with unit and range), add its daily aggregation to `config.DAILY_AGG`; the samples must contain the variable (see `acquire.py` `_fetch`). |
 | Add a forecast run | `python -m wx acquire --runs 2026-12-14T00:00 2026-12-14T00:00` then `python -m wx run`. Runs never overwrite each other. |
 | Change thresholds | `config.COVERAGE_MIN`, `MIN_HOURS_FULL_DAY`, the ranges in `VARIABLES`, and the 90 % weight rule in `pipeline.to_region_hourly`. |
 | Change "latest forecast" rule | `query.latest_forecast` and `app/weather.py`: latest issued eligible run, partial days excluded. |
 | Add an analysis | `analysis.py` (report), `app/weather.py: analytics()` and the chart in `frontend/src/pages/weather/Analyses.jsx`. |
+| Change the SkyGrid dashboard layout | `frontend/src/pages/weather/Overview.jsx` (models grid, map, chart, heatmap), `frontend/src/pages/Weather.jsx` (shell, sidebar, tabs, search) and the `.sg-*` rules at the end of `frontend/src/styles.css`. |
 | Add an agent question type | `agent.py: respond()` (intent patterns and answer). |
 
 ## 7. Tests (`tests/test_pipeline.py`, 8 tests, about 6–7 minutes)
@@ -191,7 +192,7 @@ Flags: `OK`, `PRELIMINARY`, `REVISED`, `PARTIAL_DAY`, `LATE_ARRIVAL` (combined w
 | `test_weights_sum_to_one_and_cover_regions` | Area weights sum to 1 and coverage is ≥ 99 % for every region. |
 | `test_rerun_idempotent` | Second run adds nothing and keeps the fingerprint. |
 | `test_corrupt_and_unit_change_quarantined` | A corrupt file and a unit-changed file are `FAILED`, other files load. |
-| `test_final_replaces_preliminary_and_as_of_view` | Final ERA5 replaces the preliminary value, version + 1, as-of view still returns the old value. |
+| `test_final_replaces_preliminary_and_as_of_view` | Final ERA5 replaces the synthetic preliminary fixture value, version + 1, as-of view still returns the old value. |
 | `test_late_run_does_not_displace_newer_run` | A late run is flagged and kept but stays out of "latest forecast". |
 | `test_point_query_bilinear_and_outside_grid` | Panaji returns the bilinear value from 4 nodes; a point outside the grid raises. |
 | `test_gfs_wind_and_sample` | Wind speed from u/v and the bundled GFS sample comparison. |

@@ -1,9 +1,9 @@
 {
-  "name": "gridsignal-frontend",
+  "name": "skygrid-frontend",
   "private": true,
   "version": "2.0.0",
   "type": "module",
-  "description": "GridSignal React dashboard (GridPulse power + SkyGrid weather) served by the FastAPI app.",
+  "description": "SkyGrid React dashboard served by the FastAPI app.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
